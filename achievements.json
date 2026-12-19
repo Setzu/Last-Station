@@ -1,0 +1,407 @@
+[
+  {
+    "id": "trip1",
+    "name": "Premier départ",
+    "desc": "Terminer 1 trajet(s).",
+    "key": "trips",
+    "target": 1,
+    "tier": 0,
+    "secret": false
+  },
+  {
+    "id": "trip5",
+    "name": "Sur les rails",
+    "desc": "Terminer 5 trajet(s).",
+    "key": "trips",
+    "target": 5,
+    "tier": 0,
+    "secret": false
+  },
+  {
+    "id": "trip10",
+    "name": "Grand voyageur",
+    "desc": "Terminer 10 trajet(s).",
+    "key": "trips",
+    "target": 10,
+    "tier": 1,
+    "secret": false
+  },
+  {
+    "id": "trip25",
+    "name": "Long courrier",
+    "desc": "Terminer 25 trajet(s).",
+    "key": "trips",
+    "target": 25,
+    "tier": 1,
+    "secret": false
+  },
+  {
+    "id": "trip50",
+    "name": "Au bout du monde",
+    "desc": "Terminer 50 trajet(s).",
+    "key": "trips",
+    "target": 50,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "trip100",
+    "name": "Le train de l’enfer",
+    "desc": "Terminer 100 trajet(s).",
+    "key": "trips",
+    "target": 100,
+    "tier": 3,
+    "secret": false
+  },
+  {
+    "id": "kill10",
+    "name": "Premiers impacts",
+    "desc": "Éliminer 10 ennemis.",
+    "key": "kills",
+    "target": 10,
+    "tier": 0,
+    "secret": false
+  },
+  {
+    "id": "kill100",
+    "name": "Ferrailleur",
+    "desc": "Éliminer 100 ennemis.",
+    "key": "kills",
+    "target": 100,
+    "tier": 0,
+    "secret": false
+  },
+  {
+    "id": "kill500",
+    "name": "Chasseur de drones",
+    "desc": "Éliminer 500 ennemis.",
+    "key": "kills",
+    "target": 500,
+    "tier": 1,
+    "secret": false
+  },
+  {
+    "id": "kill1000",
+    "name": "Ciel dégagé",
+    "desc": "Éliminer 1000 ennemis.",
+    "key": "kills",
+    "target": 1000,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "kill5000",
+    "name": "Fléau mécanique",
+    "desc": "Éliminer 5000 ennemis.",
+    "key": "kills",
+    "target": 5000,
+    "tier": 3,
+    "secret": false
+  },
+  {
+    "id": "texas1",
+    "name": "La conquête de l’Ouest I",
+    "desc": "Terminer un trajet dans ce pays.",
+    "key": "texas",
+    "target": 1,
+    "tier": 0,
+    "secret": false
+  },
+  {
+    "id": "texas10",
+    "name": "La conquête de l’Ouest",
+    "desc": "Terminer 10 trajets dans ce pays.",
+    "key": "texas",
+    "target": 10,
+    "tier": 1,
+    "secret": false
+  },
+  {
+    "id": "japan1",
+    "name": "Sous les cerisiers I",
+    "desc": "Terminer un trajet dans ce pays.",
+    "key": "japan",
+    "target": 1,
+    "tier": 0,
+    "secret": false
+  },
+  {
+    "id": "japan10",
+    "name": "Sous les cerisiers",
+    "desc": "Terminer 10 trajets dans ce pays.",
+    "key": "japan",
+    "target": 10,
+    "tier": 1,
+    "secret": false
+  },
+  {
+    "id": "siberia1",
+    "name": "La traversée du Canada I",
+    "desc": "Terminer un trajet dans ce pays.",
+    "key": "siberia",
+    "target": 1,
+    "tier": 0,
+    "secret": false
+  },
+  {
+    "id": "siberia10",
+    "name": "La traversée du Canada",
+    "desc": "Terminer 10 trajets dans ce pays.",
+    "key": "siberia",
+    "target": 10,
+    "tier": 1,
+    "secret": false
+  },
+  {
+    "id": "rain",
+    "name": "Sous la pluie",
+    "desc": "Survivre à cette intempérie.",
+    "key": "rain",
+    "target": 1,
+    "tier": 1,
+    "secret": false
+  },
+  {
+    "id": "sandstorm",
+    "name": "Dans le sable",
+    "desc": "Survivre à cette intempérie.",
+    "key": "sandstorm",
+    "target": 1,
+    "tier": 1,
+    "secret": false
+  },
+  {
+    "id": "snowstorm",
+    "name": "Dans le blizzard",
+    "desc": "Survivre à cette intempérie.",
+    "key": "snowstorm",
+    "target": 1,
+    "tier": 1,
+    "secret": false
+  },
+  {
+    "id": "thunderstorm",
+    "name": "Sous la foudre",
+    "desc": "Survivre à cette intempérie.",
+    "key": "thunderstorm",
+    "target": 1,
+    "tier": 1,
+    "secret": false
+  },
+  {
+    "id": "weatherall",
+    "name": "Contre vents et marées",
+    "desc": "Survivre aux quatre intempéries.",
+    "key": "weatherall",
+    "target": 4,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "prod100",
+    "name": "Producteur",
+    "desc": "Produire 100 ressources.",
+    "key": "produced",
+    "target": 100,
+    "tier": 0,
+    "secret": false
+  },
+  {
+    "id": "prod1000",
+    "name": "Industriel",
+    "desc": "Produire 1000 ressources.",
+    "key": "produced",
+    "target": 1000,
+    "tier": 1,
+    "secret": false
+  },
+  {
+    "id": "prod10000",
+    "name": "Magnat",
+    "desc": "Produire 10000 ressources.",
+    "key": "produced",
+    "target": 10000,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "cash1000",
+    "name": "Entrepreneur",
+    "desc": "Gagner 1000 $ en ventes.",
+    "key": "sales",
+    "target": 1000,
+    "tier": 0,
+    "secret": false
+  },
+  {
+    "id": "cash10000",
+    "name": "Fortune ferroviaire",
+    "desc": "Gagner 10000 $ en ventes.",
+    "key": "sales",
+    "target": 10000,
+    "tier": 1,
+    "secret": false
+  },
+  {
+    "id": "cash1000000",
+    "name": "Millionnaire",
+    "desc": "Gagner 1000000 $ en ventes.",
+    "key": "sales",
+    "target": 1000000,
+    "tier": 3,
+    "secret": false
+  },
+  {
+    "id": "wag3",
+    "name": "Convoi",
+    "desc": "Posséder 3 wagons.",
+    "key": "wagons",
+    "target": 3,
+    "tier": 0,
+    "secret": false
+  },
+  {
+    "id": "wag6",
+    "name": "Train de marchandises",
+    "desc": "Posséder 6 wagons.",
+    "key": "wagons",
+    "target": 6,
+    "tier": 1,
+    "secret": false
+  },
+  {
+    "id": "wag10",
+    "name": "Géant ferroviaire",
+    "desc": "Posséder 10 wagons.",
+    "key": "wagons",
+    "target": 10,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "tur3",
+    "name": "Escorte",
+    "desc": "Posséder 3 tourelles.",
+    "key": "turrets",
+    "target": 3,
+    "tier": 0,
+    "secret": false
+  },
+  {
+    "id": "tur5",
+    "name": "Batterie mobile",
+    "desc": "Posséder 5 tourelles.",
+    "key": "turrets",
+    "target": 5,
+    "tier": 1,
+    "secret": false
+  },
+  {
+    "id": "tur10",
+    "name": "Forteresse roulante",
+    "desc": "Posséder 10 tourelles.",
+    "key": "turrets",
+    "target": 10,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "clean1",
+    "name": "Sans une égratignure",
+    "desc": "Terminer un trajet sans dégâts.",
+    "key": "clean",
+    "target": 1,
+    "tier": 0,
+    "secret": false
+  },
+  {
+    "id": "clean5",
+    "name": "Intouchable",
+    "desc": "Terminer 5 trajets consécutifs sans dégâts.",
+    "key": "clean",
+    "target": 5,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "edge",
+    "name": "Sur le fil",
+    "desc": "Arriver avec moins de 5 % des PV de la locomotive.",
+    "key": "edge",
+    "target": 1,
+    "tier": 2,
+    "secret": true
+  },
+  {
+    "id": "hard",
+    "name": "Acier trempé",
+    "desc": "Atteindre la station 20 en difficile.",
+    "key": "hard",
+    "target": 20,
+    "tier": 3,
+    "secret": false
+  },
+  {
+    "id": "station50",
+    "name": "L’horizon",
+    "desc": "Atteindre la station 50.",
+    "key": "station",
+    "target": 50,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "types",
+    "name": "Collectionneur",
+    "desc": "Posséder les six types de wagons.",
+    "key": "types",
+    "target": 6,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "boss_0",
+    "name": "Le Colosse",
+    "desc": "Vaincre Le Colosse.",
+    "key": "boss_0",
+    "target": 1,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "boss_1",
+    "name": "La Ruche",
+    "desc": "Vaincre La Ruche.",
+    "key": "boss_1",
+    "target": 1,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "boss_2",
+    "name": "Le Foudroyeur",
+    "desc": "Vaincre Le Foudroyeur.",
+    "key": "boss_2",
+    "target": 1,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "boss_3",
+    "name": "Le Dévastateur",
+    "desc": "Vaincre Le Dévastateur.",
+    "key": "boss_3",
+    "target": 1,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "boss_4",
+    "name": "Le Titan",
+    "desc": "Vaincre Le Titan.",
+    "key": "boss_4",
+    "target": 1,
+    "tier": 2,
+    "secret": false
+  }
+]

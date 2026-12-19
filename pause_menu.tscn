@@ -1,0 +1,81 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://pause_menu.gd" id="1"]
+
+[node name="PauseMenu" type="CanvasLayer"]
+process_mode = 3
+visible = false
+script = ExtResource("1")
+
+[node name="FullScreen" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+
+[node name="Dimmer" type="ColorRect" parent="FullScreen"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0, 0, 0, 0.55)
+
+[node name="Center" type="CenterContainer" parent="FullScreen"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Panel" type="VBoxContainer" parent="FullScreen/Center"]
+layout_mode = 2
+custom_minimum_size = Vector2(360, 340)
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="Title" type="Label" parent="FullScreen/Center/Panel"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 36
+text = "Pause"
+horizontal_alignment = 1
+
+[node name="ResumeButton" type="Button" parent="FullScreen/Center/Panel"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "Reprendre"
+
+[node name="SaveButton" type="Button" parent="FullScreen/Center/Panel"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+disabled = true
+text = "Sauvegarder"
+
+[node name="MainButton" type="Button" parent="FullScreen/Center/Panel"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "Menu principal"
+
+[node name="QuitButton" type="Button" parent="FullScreen/Center/Panel"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "Quitter le jeu"
+
+[node name="ToMenuDialog" type="ConfirmationDialog" parent="."]
+title = "Menu principal"
+ok_button_text = "Retourner"
+cancel_button_text = "Annuler"
+dialog_text = "Voulez-vous vraiment retourner au menu principal ?"
+
+[node name="QuitDialog" type="ConfirmationDialog" parent="."]
+title = "Quitter le jeu"
+ok_button_text = "Quitter"
+cancel_button_text = "Annuler"
+dialog_text = "Voulez-vous vraiment quitter le jeu ?"
