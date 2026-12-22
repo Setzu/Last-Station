@@ -40,7 +40,7 @@ func run():
 	save.mode="Campagne"
 	AudioServer.set_bus_mute(AudioServer.get_bus_index("Music"),true)
 	seed(76231)
-	change_scene_to_file("res://main.tscn")
+	change_scene_to_file("res://game/main.tscn")
 	await scene_changed
 	g=current_scene
 	g.set_process(false)
@@ -67,7 +67,7 @@ func run():
 	g.money=90000
 	for i in range(cfg[1]-2):
 		g._buy_wagon(["defense","reparation","energie","raffinage","stockage","defense"][i])
-	var gun=load("res://turret_stats.gd")
+	var gun=load("res://entities/turret_stats.gd")
 	for i in g.wagons.size():
 		var w=g.wagons[i]
 		for j in mini(6,int(station/5)): w.upgrade()

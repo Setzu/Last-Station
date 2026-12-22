@@ -11,17 +11,21 @@ config_version=5
 [application]
 
 config/name="Last Station"
-run/main_scene="res://menu.tscn"
+run/main_scene="res://ui/menu.tscn"
 config/features=PackedStringArray("4.7")
 config/icon="res://assets/ui/app_icon.png"
 config/windows_native_icon="res://assets/ui/app_icon.ico"
 
+[audio]
+
+buses/default_bus_layout="res://resources/default_bus_layout.tres"
+
 [autoload]
 
-AudioSettings="*res://audio_settings.gd"
-Achievements="*res://achievements.gd"
-SaveGame="*res://save_game.gd"
-MusicManager="*res://music_manager.gd"
+AudioSettings="*res://core/audio_settings.gd"
+Achievements="*res://core/achievements.gd"
+SaveGame="*res://core/save_game.gd"
+MusicManager="*res://core/music_manager.gd"
 
 [display]
 

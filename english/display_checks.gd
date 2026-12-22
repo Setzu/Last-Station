@@ -26,7 +26,7 @@ func run():
 		check(root.size == Vector2i(1280,720) and a.quality==1 and Engine.max_fps==60 and not a.vsync,"reload")
 		quit(failures)
 		return
-	change_scene_to_file("res://main.tscn")
+	change_scene_to_file("res://game/main.tscn")
 	await scene_changed
 	paused=true
 	a.open_options()

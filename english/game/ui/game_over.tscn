@@ -1,0 +1,48 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ui/game_over.gd" id="1"]
+
+[node name="GameOverMenu" type="CanvasLayer"]
+process_mode = 3
+visible = false
+script = ExtResource("1")
+
+[node name="FullScreen" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+
+[node name="Dimmer" type="ColorRect" parent="FullScreen"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0.05, 0.02, 0.02, 0.75)
+
+[node name="Center" type="CenterContainer" parent="FullScreen"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Panel" type="VBoxContainer" parent="FullScreen/Center"]
+layout_mode = 2
+custom_minimum_size = Vector2(460, 280)
+theme_override_constants/separation = 18
+alignment = 1
+
+[node name="MenuButton" type="Button" parent="FullScreen/Center/Panel"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "Main menu"
+

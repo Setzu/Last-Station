@@ -32,14 +32,31 @@ La partie en cours se trouve dans `user://savegame.json`. Sous Windows, le proje
 
 Avant de tester une nouvelle partie ou une ancienne version, faites une copie de votre sauvegarde. Pour vérifier le fonctionnement du jeu après une modification, effectuez un trajet, vendez les ressources, améliorez un wagon puis vérifiez que la reprise de partie conserve vos achats.
 
+## Architecture
+
+Le projet démarre dans [ui/menu.tscn](ui/menu.tscn). La scène [game/main.tscn](game/main.tscn) coordonne ensuite la partie. Les quatre Autoloads gardent leurs noms et leur ordre dans [project.godot](project.godot).
+
+| Dossier | Responsabilité |
+| --- | --- |
+| [core/](core/) | Services partagés, sauvegardes, succès, audio, langues et règles d’équilibrage |
+| [game/](game/) | Déroulement d’une partie, réseau ferroviaire, progression, mouvement, pouvoirs et économie |
+| [entities/](entities/) | Wagons, tourelles, drones, projectiles et représentation du train |
+| [world/](world/) | Biomes, gares, PNJ, météo, cycle lumineux et effets visuels |
+| [ui/](ui/) | Menus, HUD, carte, panneaux et contrôles interactifs |
+| [resources/](resources/) | Définitions des succès, dialogues bilingues et configuration des bus audio |
+| [shaders/](shaders/) | Programmes graphiques du décor, de l’éclairage et de l’interface |
+| [tests/](tests/) | Vérifications Godot de la V1 et des boss, avec sauvegardes isolées |
+
+Les médias restent dans `assets/`. Les dossiers `english/` et `marketing/` sont exclus de l’import du projet principal par leurs fichiers `.gdignore`. Le [guide V1](V1.md) détaille les commandes de test. Pour préparer les exports Windows et Android, utilisez les préréglages du projet racine. Le préréglage Android produit un APK non signé.
+
 ## Repères dans le projet
 
 | Fichier ou dossier | Rôle |
 | --- | --- |
-| [menu.tscn](menu.tscn) | Menu principal et scène de démarrage |
-| [main.gd](main.gd) | Déroulement des trajets et des arrêts en gare |
-| [balance.gd](balance.gd) | Paramètres d’équilibrage |
-| [save_game.gd](save_game.gd) | Lecture, écriture et migration des sauvegardes |
+| [ui/menu.tscn](ui/menu.tscn) | Menu principal et scène de démarrage |
+| [game/main.gd](game/main.gd) | Déroulement des trajets et des arrêts en gare |
+| [core/balance.gd](core/balance.gd) | Paramètres d’équilibrage |
+| [core/save_game.gd](core/save_game.gd) | Lecture, écriture et migration des sauvegardes |
 | [assets/](assets/) | Illustrations, sprites, interface, musiques et bruitages |
 | [game_design.md](game_design.md) | Règles du jeu, progression et architecture technique |
 

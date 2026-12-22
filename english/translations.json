@@ -792,5 +792,9 @@
   "Synchronisation verticale": "Vertical sync",
   "Synchronise les images avec l’écran. Sa fréquence peut limiter les FPS.": "Sync frames to your display. Its refresh rate may cap FPS.",
   "Ajuste la densité des particules de météo, de décor et de combat.": "Adjust particle density for weather, scenery and combat.",
-  "Détachez la fenêtre de Godot pour régler le mode, la taille et la synchronisation verticale.": "Detach the game window from Godot to adjust display mode, size and vertical sync."
+  "Détachez la fenêtre de Godot pour régler le mode, la taille et la synchronisation verticale.": "Detach the game window from Godot to adjust display mode, size and vertical sync.",
+  "PANNE": "BREAKDOWN",
+  "Station actuelle ou progression du trajet.": "Current station or trip progress.",
+  "Progression du trajet vers la prochaine gare.": "Trip progress toward the next station.",
+  "Vainquez le boss pour entrer en gare.": "Defeat the boss to enter the station."
 }

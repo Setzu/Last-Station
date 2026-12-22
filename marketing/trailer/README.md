@@ -18,7 +18,7 @@ Le chemin par défaut de Godot est celui du poste de création. Sur un autre pos
 
 ## Organisation
 
-- shoot.py copie les ressources et les scripts dans work/game, règle la résolution de cette copie et lance quatre prises simultanées en Movie Maker à pas fixe. Chaque prise a son propre APPDATA dans work. La balise .gdignore isole le dossier du jeu.
+- shoot.py copie les ressources et les scripts dans work/project, règle la résolution de cette copie et lance quatre prises simultanées en Movie Maker à pas fixe. Chaque prise a son propre APPDATA dans work. La balise .gdignore isole le dossier du jeu.
 - capture.gd prépare les situations, les routes et les équipements en mémoire puis appelle les actions du jeu. Les prises sont indépendantes. Les valeurs de départ sont scénarisées, sans modifier les règles du projet. Les succès et la musique sont neutralisés pour le tournage. Les graines et les instants sont fixés, mais les particules et le rendu GPU peuvent varier.
 - branding.gd rend le logo SVG et les textes avec la police intégrée de Godot. Le fond final est terminal.png. Les droits promotionnels des médias du jeu ont été confirmés par le propriétaire du projet.
 - assets/previews contient les AVI et leur son direct, les PNG de titrage et les plans montés MOV. Les journaux sont dans work. Le montage suit la liste timeline de edit.py. Chaque entrée donne le plan, sa durée en temps musicaux, la première image, le cadrage et le texte. Les coupes suivent environ 140,34 BPM à partir de 79,64 s de music_boss.wav. Le son original est mélangé à la musique avec un limiteur.

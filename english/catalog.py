@@ -14,5 +14,5 @@ for k,v in list(tr.items()):
  if len(a)==len(b):
   for x,y in zip(a,b):
    if x.strip() and y.strip() and x.count('%')==y.count('%'):tr.setdefault(x.strip(),y.strip())
-(base/'locale_data.gd').write_text('extends RefCounted\n# Generated from english/translations.json by english/catalog.py\nconst TEXT = '+json.dumps({k.replace(r'\n','\n'):v.replace(r'\n','\n') for k,v in tr.items() if k!=v},ensure_ascii=False,indent='\t')+'\n',encoding='utf8')
+(base/'core/locale_data.gd').write_text('extends RefCounted\n# Generated from english/translations.json by english/catalog.py\nconst TEXT = '+json.dumps({k.replace(r'\n','\n'):v.replace(r'\n','\n') for k,v in tr.items() if k!=v},ensure_ascii=False,indent='\t')+'\n',encoding='utf8')
 

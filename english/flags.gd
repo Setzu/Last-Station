@@ -13,7 +13,7 @@ func run():
 		return
 	var a=root.get_node("AudioSettings")
 	print("BOOT ",a.language)
-	change_scene_to_file("res://menu.tscn")
+	change_scene_to_file("res://ui/menu.tscn")
 	await scene_changed
 	a.open_options()
 	for code in ["fr","en"]:
@@ -24,7 +24,7 @@ func run():
 		await snap("flags_"+code)
 		print(code," ",tr("Ressources : 30 / 200")," ",tr("Canada   •   Gare commerciale")," ",tr("Mitrailleuse : dégâts 30 — 2.00 tirs/s — portée 400 px"))
 	a.dialog.hide()
-	change_scene_to_file("res://main.tscn")
+	change_scene_to_file("res://game/main.tscn")
 	await scene_changed
 	current_scene._open_loco_dialog()
 	await snap("flags_engine")

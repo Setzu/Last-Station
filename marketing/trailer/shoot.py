@@ -3,7 +3,7 @@ import os,subprocess,shutil,struct,sys,concurrent.futures
 base=Path(__file__).resolve().parent
 src=base.parents[1]
 work=base/'work'
-game=work/'game'
+game=work/'project'
 raw=base/'assets/previews'
 god=os.getenv('GODOT',r'C:/Users/David/Downloads/Godot_v4.7.1-stable_win64.exe/Godot_v4.7.1-stable_win64_console.exe')
 shots='opening sell final produce buy upgrade emp boss first depart merchant snow jungle tunnel night volcano'.split()
@@ -21,8 +21,8 @@ def shoot(s):
 if __name__=='__main__':
     raw.mkdir(parents=True,exist_ok=True)
     game.mkdir(parents=True,exist_ok=True)
-    for f in src.iterdir():
-        if not f.name.startswith('.') and f.suffix in ('.gd','.tscn','.gdshader','.tres','.uid','.json'): shutil.copy2(f,game)
+    for folder in ('core','game','entities','world','ui','resources','shaders'):
+        shutil.copytree(src/folder,game/folder,dirs_exist_ok=True)
     shutil.copy2(base/'capture.gd',game)
     for d in ('assets','.godot/imported'): shutil.copytree(src/d,game/d,dirs_exist_ok=True,ignore=shutil.ignore_patterns('previews'))
     for f in ('global_script_class_cache.cfg','uid_cache.bin','scene_groups_cache.cfg'):
