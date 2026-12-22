@@ -41,18 +41,8 @@ custom_minimum_size = Vector2(460, 280)
 theme_override_constants/separation = 18
 alignment = 1
 
-[node name="Title" type="Label" parent="FullScreen/Center/Panel"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 46
-text = "GAME OVER"
-horizontal_alignment = 1
-
-[node name="Subtitle" type="Label" parent="FullScreen/Center/Panel"]
-layout_mode = 2
-text = "La locomotive est détruite."
-horizontal_alignment = 1
-
 [node name="MenuButton" type="Button" parent="FullScreen/Center/Panel"]
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 text = "Menu principal"
+

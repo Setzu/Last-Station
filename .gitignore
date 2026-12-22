@@ -1,0 +1,55 @@
+# Godot 4 — keep source assets, .import files, .uid files and export_presets.cfg.
+.godot/
+.import/
+.export/
+export_credentials.cfg
+*.translation
+*.tmp
+*.log
+
+# Local testing, isolated saves and screenshots
+.vone_test/
+/.vone_capture.gd
+/.vone_capture.gd.uid
+/assets/previews/*
+!/assets/previews/.gdignore
+/retro/
+
+# Exported builds and signing keys
+/build/
+/builds/
+/exports/
+/android/build/
+*.apk
+*.apk.idsig
+*.aab
+*.pck
+*.exe
+*.msix
+*.app/
+*.dmg
+*.ipa
+*.keystore
+*.jks
+*.p12
+
+# Local recordings and archives at the project root
+/*.avi
+/*.mov
+/*.mp4
+/*.mkv
+/*.zip
+/*.7z
+/*.rar
+
+# Local tools and editor state
+__pycache__/
+*.py[cod]
+.venv/
+.idea/
+.vscode/
+.vs/
+.DS_Store
+Thumbs.db
+Desktop.ini
+*~

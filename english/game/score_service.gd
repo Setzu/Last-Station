@@ -1,0 +1,297 @@
+extends RefCounted
+## Service de classements locaux du mode Survie.
+## Deux catégories distinctes :
+##   - "distance" : parties sans aucun handicap (triées par trajets terminés)
+##   - "challenge" : parties avec >= 1 handicap (triées par score final, puis trajets)
+## Conçu pour accueillir ultérieurement une synchronisation distante côté serveur
+## sans jamais simuler de faux joueurs ni mélanger les anciennes parties.
+
+const B = preload("res://balance.gd")
+const PATH := "user://survival_" + B.VERSION + ".json"
+const COMPETITIVE_PATH := "user://survival_boards_v2.json"
+const CATEGORY_DISTANCE := "distance"
+const CATEGORY_CHALLENGE := "challenge"
+const MAX_ENTRIES := 25
+
+var error := ""
+
+
+# --- Format hérité conservé pour la compatibilité de v1_checks.gd ---
+
+func _load_legacy() -> Variant:
+	if not FileAccess.file_exists(PATH):
+		return {}
+	var data = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	if not data is Dictionary:
+		return null
+	return data
+
+
+func list(level: int) -> Array:
+	var results = _load_legacy()
+	error = "Unreadable leaderboard. The file was preserved." if results == null else ""
+	return [] if results == null else results.get(str(level), [])
+
+
+func rank(results: Dictionary, entry: Dictionary) -> String:
+	if entry.level not in [0, 1, 2] or entry.trips < 0 or entry.id == "":
+		return ""
+	var key := str(entry.level)
+	var board: Array = results.get(key, []).duplicate()
+	for item in board:
+		if item.id == entry.id:
+			return ""
+	var record: bool = board.is_empty() or entry.trips > board[0].trips
+	board.append(entry)
+	board.sort_custom(func(a, b): return a.trips > b.trips)
+	if board.find(entry) >= 20:
+		return ""
+	results[key] = board.slice(0, 20)
+	return "New personal best" if record else "Score saved"
+
+
+# --- Nouveaux classements compétitifs Distance / Challenge ---
+
+func _load_boards() -> Variant:
+	if not FileAccess.file_exists(COMPETITIVE_PATH):
+		return {CATEGORY_DISTANCE: [], CATEGORY_CHALLENGE: []}
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(COMPETITIVE_PATH))
+	if not (parsed is Dictionary):
+		return null
+	var d: Dictionary = parsed
+	for cat in [CATEGORY_DISTANCE, CATEGORY_CHALLENGE]:
+		if not d.has(cat):
+			d[cat] = []
+		elif not (d[cat] is Array):
+			return null
+	return d
+
+
+func list_category(category: String) -> Array:
+	var boards = _load_boards()
+	if boards == null:
+		error = "Unreadable leaderboard. The file was preserved."
+		return []
+	error = ""
+	return boards.get(category, [])
+
+
+func list_unified() -> Array:
+	var boards = _load_boards()
+	if boards == null:
+		error = "Unreadable leaderboard. The file was preserved."
+		return []
+	error = ""
+	var merged: Array = []
+	var seen: Dictionary = {}
+	for cat in [CATEGORY_CHALLENGE, CATEGORY_DISTANCE]:
+		var arr: Array = boards.get(cat, [])
+		for raw_item in arr:
+			if not (raw_item is Dictionary):
+				continue
+			var item: Dictionary = raw_item
+			var run_id := str(item.get("id", ""))
+			if run_id != "" and seen.has(run_id):
+				continue
+			if run_id != "":
+				seen[run_id] = true
+			merged.append(item)
+	merged.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var sa := int(a.get("score", 0))
+		var sb := int(b.get("score", 0))
+		if sa != sb:
+			return sa > sb
+		var ta := int(a.get("trips", 0))
+		var tb := int(b.get("trips", 0))
+		if ta != tb:
+			return ta > tb
+		var ma := float(a.get("multiplier", 1.0))
+		var mb := float(b.get("multiplier", 1.0))
+		if not is_equal_approx(ma, mb):
+			return ma > mb
+		return str(a.get("date", "")) > str(b.get("date", ""))
+	)
+	return merged
+
+
+func best_entry(category: String) -> Dictionary:
+	var rows := list_category(category)
+	return rows[0] if not rows.is_empty() else {}
+
+
+func category_for(handicaps: Array) -> String:
+	return CATEGORY_DISTANCE if handicaps.is_empty() else CATEGORY_CHALLENGE
+
+
+func build_entry(
+	run_id: String,
+	player_name: String,
+	trips: int,
+	score: int,
+	base_score: int,
+	multiplier: float,
+	handicaps: Array,
+	network_seed: int,
+	bosses: int,
+	kills: int,
+	cause: String,
+	sim_time: float
+) -> Dictionary:
+	return {
+		"id": run_id,
+		"player": player_name if player_name.strip_edges() != "" else "Driver",
+		"category": category_for(handicaps),
+		"trips": maxi(0, trips),
+		"score": maxi(0, score),
+		"base_score": maxi(0, base_score),
+		"multiplier": multiplier,
+		"handicaps": handicaps.duplicate(),
+		"seed": network_seed,
+		"bosses": maxi(0, bosses),
+		"kills": maxi(0, kills),
+		"cause": cause,
+		"time": sim_time,
+		"date": Time.get_date_string_from_system(),
+		"version": B.VERSION,
+		"balance_version": B.SURVIVAL_VERSION,
+	}
+
+
+func rank_competitive(boards: Dictionary, entry: Dictionary) -> Dictionary:
+	var cat := str(entry.get("category", CATEGORY_DISTANCE))
+	if cat not in [CATEGORY_DISTANCE, CATEGORY_CHALLENGE]:
+		return {"message": "", "is_record": false, "previous_best": {}}
+	var run_id := str(entry.get("id", ""))
+	if run_id == "" or int(entry.get("trips", -1)) < 0 or int(entry.get("score", -1)) < 0:
+		return {"message": "", "is_record": false, "previous_best": {}}
+	var list_arr: Array = (boards.get(cat, []) as Array).duplicate()
+	for existing in list_arr:
+		if str(existing.get("id", "")) == run_id:
+			return {"message": "", "is_record": false, "previous_best": list_arr[0] if not list_arr.is_empty() else {}}
+	var prev_best: Dictionary = list_arr[0] if not list_arr.is_empty() else {}
+	var is_record := false
+	if cat == CATEGORY_DISTANCE:
+		is_record = prev_best.is_empty() or int(entry.trips) > int(prev_best.get("trips", 0))
+	else:
+		is_record = prev_best.is_empty() or int(entry.score) > int(prev_best.get("score", 0)) or (int(entry.score) == int(prev_best.get("score", 0)) and int(entry.trips) > int(prev_best.get("trips", 0)))
+	list_arr.append(entry)
+	list_arr.sort_custom(func(a, b):
+		if cat == CATEGORY_DISTANCE:
+			if int(a.trips) != int(b.trips):
+				return int(a.trips) > int(b.trips)
+			return int(a.score) > int(b.score)
+		if int(a.score) != int(b.score):
+			return int(a.score) > int(b.score)
+		return int(a.trips) > int(b.trips)
+	)
+	boards[cat] = list_arr.slice(0, MAX_ENTRIES)
+	var kept := false
+	for item in boards[cat]:
+		if str(item.get("id", "")) == run_id:
+			kept = true
+			break
+	if not kept:
+		return {"message": "Outside top %d" % MAX_ENTRIES, "is_record": false, "previous_best": prev_best}
+	return {
+		"message": "New personal best" if is_record else "Score saved",
+		"is_record": is_record,
+		"previous_best": prev_best,
+	}
+
+
+func submit_survival(
+	net,
+	stats,
+	kills: int,
+	config: SurvivalConfig,
+	trips_completed: int,
+	cause := "Engine destroyed",
+	player_name := "Driver",
+	allow_debug_for_test := false
+) -> Dictionary:
+	var base_score := config.compute_base_score(trips_completed)
+	var final_score := config.compute_score(trips_completed)
+	var mult := config.score_multiplier()
+	var cat := category_for(config.active_ids)
+	var prev := best_entry(cat)
+	var output := {
+		"message": "Unranked • development or modified rules",
+		"is_record": false,
+		"previous_best": prev,
+		"category": cat,
+		"base_score": base_score,
+		"score": final_score,
+		"multiplier": mult,
+		"trips": trips_completed,
+		"handicaps": config.active_ids.duplicate(),
+	}
+	if net.mode != B.SURVIVAL or (not stats.eligible and not allow_debug_for_test) or not B.is_standard():
+		return output
+	if net.path.is_empty() or kills < int(stats.data.bosses) or int(stats.data.bosses) < int(trips_completed / B.BOSS_INTERVAL):
+		output["message"] = "Invalid result"
+		return output
+	var boards = _load_boards()
+	if boards == null:
+		output["message"] = "Could not read leaderboard"
+		return output
+	var entry := build_entry(
+		stats.id,
+		player_name,
+		trips_completed,
+		final_score,
+		base_score,
+		mult,
+		config.active_ids,
+		net.network_seed,
+		int(stats.data.bosses),
+		kills,
+		cause,
+		float(stats.data.sim)
+	)
+	var res := rank_competitive(boards, entry)
+	output["message"] = res["message"]
+	output["is_record"] = res["is_record"]
+	output["previous_best"] = res["previous_best"]
+	if res["message"] == "" or res["message"].begins_with("Outside"):
+		return output
+	var f := FileAccess.open(COMPETITIVE_PATH, FileAccess.WRITE)
+	if f == null:
+		output["message"] = "Unable to save score"
+		return output
+	f.store_string(JSON.stringify(boards))
+	f.close()
+	# Point d'extension pour synchronisation distante future.
+	_queue_remote_sync(entry)
+	return output
+
+
+func _queue_remote_sync(_entry: Dictionary) -> void:
+	# Aucun service distant configuré : stockage strictement local pour le moment.
+	# Un futur classement distant devra filtrer OS.is_debug_build() avant envoi.
+	pass
+
+
+# Conservé pour compatibilité avec l'ancien appel de main.gd / v1_checks.gd.
+func submit(net, stats, kills: int) -> String:
+	if net.mode != B.SURVIVAL or not stats.eligible or OS.is_debug_build() or not B.is_standard():
+		return "Unranked • development or modified rules"
+	if net.level not in [0, 1, 2] or net.path.is_empty() or kills < stats.data.bosses or stats.data.bosses < (net.path.size() - 1) / B.BOSS_INTERVAL:
+		return "Invalid result"
+	var result = _load_legacy()
+	if result == null:
+		return "Could not read leaderboard"
+	var entry := {
+		"id": stats.id, "level": net.level, "seed": net.network_seed,
+		"trips": net.path.size() - 1, "kills": kills, "bosses": stats.data.bosses,
+		"earned": stats.data.earned, "time": stats.data.sim,
+		"date": Time.get_date_string_from_system(), "version": B.VERSION,
+	}
+	var message := rank(result, entry)
+	if message == "":
+		return ""
+	var f := FileAccess.open(PATH, FileAccess.WRITE)
+	if not f:
+		return "Unable to save score"
+	f.store_string(JSON.stringify(result))
+	f.close()
+	return message

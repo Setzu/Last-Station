@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="720" height="488" viewBox="0 0 180 122">
+<defs>
+ <g id="rock" stroke="#171623" stroke-width="1">
+  <path d="M0 0L1-10L8-18L17-15L20-10L24-1L9 2Z" fill="#36303b"/>
+  <path d="M1-10L8-18L17-15L11-11Z" fill="#726270"/>
+  <path d="M11-11L17-15L20-10L24-1L13 1Z" fill="#201e2b"/>
+  <path d="M4-13L9-9L7-6L13-5L15 0" stroke="#e94a20" stroke-width="2" fill="none"/>
+  <path d="M4-13L9-9L7-6L13-5L15 0" stroke="#ffbb4e" stroke-width=".7" fill="none"/>
+ </g>
+</defs>
+<path d="M5 115L29 108L55 115ZM126 115L156 108L177 116Z" fill="#251e28"/>
+<use xlink:href="#rock" x="11" y="113"/><use xlink:href="#rock" transform="translate(30 114) scale(.73)"/>
+<use xlink:href="#rock" transform="translate(133 113) scale(.9 1.15)"/><use xlink:href="#rock" transform="translate(150 114) scale(.87 .68)"/>
+<path d="M9 35L14 31L24 32L29 29L47 33L60 35L22 36ZM118 35L132 31L150 32L159 29L170 35Z" fill="#393441" stroke="#1c1c27"/>
+<path d="M14 32L24 34L28 32M141 33L150 34L158 31" fill="none" stroke="#ed6027"/>
+</svg>

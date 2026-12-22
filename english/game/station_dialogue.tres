@@ -1,0 +1,153 @@
+[gd_resource type="Resource" format=3]
+
+[resource]
+metadata/crew = ["chief", "trader", "foreman", "guard", "mechanic", "traveler"]
+metadata/dialogue = {
+"basic": {
+"cargo": ["Tu entends les machines ? En route, elles remplissent tes soutes. Regarde la jauge en haut à gauche.","Hear those machines? They fill your hold on the move. Keep an eye on the gauge at the top left."],
+"sell": ["Le comptoir rachète toute ta cargaison d’un coup. Moi, j’y passe avant de faire mes courses.","The trading post buys your whole load in one go. I always stop there before I go shopping."],
+"upgrade": ["Touche un wagon à quai. Tu verras ce qu’on peut améliorer, et ce que ça va te coûter.","Tap a car at the station to see what we can upgrade and what it'll cost you."],
+"capacity": ["Soutes pleines, machines à l’arrêt. Si la jauge se remplit trop tôt, agrandis ton stockage.","Full hold, idle machines. If the gauge fills up too soon, expand your storage."],
+"guns": ["Tes tourelles tirent toutes seules. Si les drones arrivent trop près, donne-leur un peu plus de portée.","Your turrets fire on their own. If drones get too close, give those guns a little more range."],
+"engine": ["Un wagon en panne, ça se remplace dans tes plans. La locomotive à zéro, c’est le terminus.","You can work around a wrecked car. Lose the engine and it's the end of the line."],
+"workshop": ["À l’atelier, on ajoute des wagons. Garde de quoi les armer, la ferraille ne fait pas peur aux drones.","The workshop adds cars. Save a little to arm them too. Scrap metal won't scare off drones."],
+"garage": ["Le garage s’occupe de la locomotive. Renforcer sa coque augmente ses PV maximum de 25.","The garage looks after your engine. Reinforcing the hull adds 25 to its maximum HP."]
+},
+"tips": {
+"laser": ["Contre un drone blindé, le laser frappe 50 % plus fort. La mitrailleuse, elle, perd de sa puissance.", "Lasers deal 50% more damage to armored drones. Machine guns lose some punch against them."],
+"tesla": ["Le Tesla peut frapper trois voisins en plus de sa cible. Une bonne raison de laisser les drones se regrouper.", "A Tesla turret can arc to three more drones near its target. Let them bunch up."],
+"aa": ["Un canon antiaérien aime les cibles rapides. Face à un boss, il perd presque la moitié de ses dégâts.", "Anti-aircraft guns love fast targets. Against a boss, they lose nearly half their punch."],
+"repair_bill": ["Un peu juste pour tout réparer ? Au garage, tu peux aussi payer une réparation partielle.", "Can't cover the whole bill? The garage will take what you can afford for a partial repair."],
+"tunnel": ["Ne t’inquiète pas quand le tunnel avale le ciel. La lumière revient douze secondes avant la gare.", "Don't fret when the tunnel swallows the sky. Daylight returns twelve seconds before the station."],
+"route_read": ["Sur la carte, compare la place libre et la production prévue. On ne vend pas ce qu’on ne peut pas charger.", "Compare free space with the map's production estimate. You can't sell what you can't load."],
+"save": ["Une pause à quai ? Tu peux sauvegarder depuis le menu de pause avant de fermer boutique.", "Calling it a day? Save from the pause menu while you're at the station."],
+"stock": ["Même si ton wagon de stockage tombe en miettes, ta cargaison reste à bord. Vends-la pour faire de la place.","Even if your storage car falls apart, your cargo stays aboard. Sell it to make room."],
+"dead": ["Un wagon détruit ne produit plus rien et ses canons se taisent. Vérifie son état avant de repartir.","A wrecked car makes nothing and its guns go silent. Check it before you leave."],
+"armor": ["Le blindage réduit les dégâts. Sur la locomotive, tu peux en arrêter jusqu’à la moitié.","Armor cuts incoming damage. On the engine it can stop up to half of it."],
+"repair": ["Le wagon de réparation soigne un wagon à la fois. Il lui faut trois secondes sans impact sur sa cible.","The repair car works on one car at a time. Its target needs three seconds without a hit."],
+"energy": ["Place le wagon d’énergie entre deux wagons armés. Les tourelles des deux voisins tireront plus vite.","Put an energy car between two armed cars. The guns on both sides will fire faster."],
+"order": ["Pour déplacer un wagon, sélectionne-le puis utilise les flèches vers la queue ou la locomotive.","To move a car, select it and use the arrows toward the rear or the engine."],
+"defense": ["Un wagon de défense a deux emplacements de tourelle. Pense à équiper le deuxième !","A defense car has two turret slots. Don't leave the second one empty!"],
+"refine": ["Un wagon de raffinage fait monter le prix de chaque unité vendue. Les suivants rapportent moins que le premier.","A refining car raises the price of every unit sold. Each extra refiner adds less than the first."],
+"factory": ["Le wagon de production remplit les soutes plus vite quand tu améliores son rôle. Surveille la place qui reste.","Upgrade a production car's main function and it'll fill the hold faster. Watch how much room is left."],
+"native": ["Même sans wagon en état, ta locomotive produit et stocke un peu de marchandise. De quoi se refaire.","Even with every car out of action, your engine can make and store a little cargo. A chance to rebuild."],
+"weapons": ["À l’armurerie, tu peux changer de canon. Les améliorations restent sur l’emplacement.","Swap guns at the armory. The upgrades stay with the slot."],
+"heavy": ["Un boss en vue ? Le canon lourd lui fait des dégâts supplémentaires. Lent, mais quelle claque !","Boss up ahead? The heavy cannon deals extra damage to bosses. Slow, but what a punch!"],
+"area": ["Les missiles frappent aussi les voisins de la cible. J’attends toujours que les drones se serrent un peu.","Missiles hit the target's neighbors too. I love seeing drones bunch up."],
+"rate": ["Un gros calibre ne fait pas tout. Améliorer la cadence, c’est tirer plus souvent avec le même canon.","Caliber isn't everything. Improve the fire rate and the same gun gets more shots off."],
+"speed": ["Les commandes de vitesse accélèrent aussi les combats. Pour surveiller une attaque, reviens à ×1.","Speed controls also speed up combat. Drop back to ×1 to watch an attack closely."],
+"prices": ["Compare les cours avant de partir. Les gares commerciales paient ta cargaison 20 % de plus.","Check prices before you leave. Trading stations pay 20% more for cargo."],
+"service": ["En gare de maintenance, les réparations coûtent moitié prix. Mon portefeuille adore ces arrêts.","Repairs are half price at maintenance stations. My wallet loves those stops."],
+"isolated": ["En gare isolée, les services coûtent plus cher. Loin de tout, même les boulons voyagent en première.","Services cost more at remote stations. Out there, even bolts travel first class."],
+"risk": ["Sur la carte, une voie périlleuse promet plus de production, mais aussi des drones plus coriaces.","On the map, a perilous route offers more production but tougher drones too."],
+"boss": ["Un boss entre en scène ? Tes canons attendent qu’il soit en position. Lui aussi, heureusement.","Boss coming in? Your guns wait until it's in position. Luckily, so do its guns."],
+"hive": ["La Ruche envoie ses propres renforts. Prévois de quoi abattre les petits pendant le duel.","The Hive sends its own reinforcements. Bring something for the little ones during the duel."],
+"storm": ["Quand l’orage éclate, le blindage ne protège plus personne à bord. Pas même la locomotive.","In a thunderstorm, armor won't protect anything on board. Not even the engine."],
+"rain": ["La pluie raccourcit la portée des tourelles. Le sable aussi, et il s’invite jusque dans mon café.","Rain cuts turret range. So does blowing sand, and that gets in my coffee too."],
+"snow": ["Le blizzard rallonge la route et ralentit la production. Ne compte pas sur une soute pleine à l’arrivée.","Blizzards slow the train and cut production. Don't count on a full hold at the next stop."],
+"breakdown": ["En cas de panne, la production s’arrête et les drones rappliquent. Le train redémarre tout seul.","During a breakdown, production stops and drones close in. The train restarts on its own."],
+"salvage": ["Un train abandonné dans le décor ? Touche-le avant qu’il disparaisse. Il te faudra de la place en soute.","Spot an abandoned train? Tap it before it disappears. You'll need room in the hold."],
+"merchant": ["Le convoi marchand ne s’arrête pas. Touche-le au passage pour toucher ta part.","The merchant convoy won't stop. Tap it as it passes to collect your cut."],
+"ambush": ["Une embuscade, c’est deux vagues de plus d’un coup, juste avant la mi-parcours. Garde l’œil ouvert.","An ambush brings two extra waves at once, just before halfway. Keep watch."],
+"static": ["Des parasites électriques ? Ton wagon d’énergie perd son bonus de cadence pour le trajet.","Electrical interference? Your energy car loses its fire rate bonus for that trip."],
+"rich": ["En zone riche, la production double. Dommage de partir avec des soutes déjà pleines !","Production doubles in rich deposits. Shame to head out with a full hold!"]
+},
+"route": {
+"map": ["Ouvre l’itinéraire pour choisir ta prochaine gare. Si tu ne choisis rien, le hasard s’en charge.","Open the route map to pick your next stop. Leave it blank and chance takes the wheel."]
+},
+"powers": {
+"heal": ["Réparation d’urgence rend un quart des PV maximum. N’attends pas que le wagon soit détruit !", "Emergency Repair restores a quarter of max HP. Use it before that car is wrecked!"],
+"boost": ["La Production intensive augmente le débit de moitié. Vérifie la jauge avant de la lancer.", "Intensive Production boosts output by half. Check the gauge before you use it."],
+"double": ["La Suractivation double temporairement la fonction d’une cible compatible. Sur la locomotive, c’est la cadence de tir.", "Overdrive temporarily doubles a compatible target’s main effect. On the engine, that means fire rate."],
+"slots": ["Prépare tes pouvoirs en gare, jusqu’à quatre à la fois. C’est en route que tu pourras les activer.","Equip up to four powers at the station. You can activate them once you're moving."],
+"overload": ["Quand le ciel se remplit de drones, la Surcharge accélère les tirs de tout le convoi.","When the sky fills with drones, Overload speeds up every gun on the train."],
+"emp": ["L’impulsion électromagnétique immobilise les ennemis trois secondes. À tes canons de faire le reste.","An EMP Pulse freezes enemies for three seconds. Let your guns do the rest."],
+"target": ["Pour une Fortification, active le pouvoir puis touche le wagon à protéger. La locomotive compte aussi.","For Fortification, activate the power and tap the car to protect. The engine counts too."]
+},
+"campaign": {
+"end": ["La dernière gare est défendue par la Citadelle. Ne garde pas toutes tes économies pour l’arrivée !","The Citadel guards the last station. Don't save all your money for when you get there!"]
+},
+"survival": {
+"score": ["En Survie, les handicaps augmentent le multiplicateur de score. Ils restent avec toi jusqu’au bout.","In Survival, handicaps boost your score multiplier. They stick with you to the bitter end."],
+"mastery": ["En Survie, les améliorations continuent par paliers de maîtrise. Même un vieux canon peut progresser.","In Survival, mastery tiers let you keep upgrading. Even an old gun can get better."]
+},
+"chief": {
+"whistle": ["Un sifflet, deux cafés. Dans cet ordre, sinon je réveille la ville.","One whistle, two coffees. In that order, or I wake the whole town."],
+"time": ["Ma montre avance. Les trains, eux, font ce qu’ils veulent.","My watch runs fast. The trains do as they please."],
+"bell": ["Cette cloche sonne même dans mes rêves.","I hear that bell in my sleep."],
+"hat": ["Avec ce vent, je vais encore courir après ma casquette.","With this wind I'll be chasing my cap again."],
+"signal": ["Feu vert. Pour une fois, tout le monde est d’accord.","Green light. For once, everybody agrees."]
+},
+"trader": {
+"book": ["Les chiffres tombent juste. C’est louche.","The books balance. That's suspicious."],
+"beans": ["Qui a commandé six caisses de haricots ?","Who ordered six crates of beans?"],
+"credit": ["Je fais crédit aux gens que je connais. Et je voyage très peu.","I give credit to people I know. I hardly ever travel."],
+"tea": ["J’échangerais deux boulons contre un thé bien chaud.","I'd trade two bolts for a hot cup of tea."],
+"crate": ["J’ai marqué « fragile ». Ils ont posé l’enclume dessus.","I marked it fragile. They stacked the anvil on top."]
+},
+"foreman": {
+"steam": ["Ce bruit-là ? C’est la chaudière qui chante juste.","That sound? The boiler's finally singing in tune."],
+"lunch": ["La sirène du déjeuner, ça c’est de la musique.","That lunch whistle is music to my ears."],
+"shift": ["Encore une nuit à compter des rivets…","Another night counting rivets…"],
+"soot": ["La suie ? C’est ma deuxième peau.","Soot? That's my second skin."],
+"gloves": ["J’avais deux gants gauches ce matin. J’ai trouvé le coupable.","Two left gloves this morning. I found the culprit."]
+},
+"guard": {
+"watch": ["Rien à signaler. Même les pigeons se tiennent à carreau.","All clear. Even the pigeons are behaving."],
+"sky": ["Un point dans le ciel… Fausse alerte, une mouche sur le verre.","Speck in the sky… False alarm. Fly on the lens."],
+"drone": ["Je reconnais un drone à l’oreille. Un collègue qui ronfle aussi.","I know a drone by ear. A snoring squadmate too."],
+"boots": ["Ces bottes ont fait plus de kilomètres que le dernier express.","These boots have more miles on them than the last express."],
+"patrol": ["À l’aube, c’est moi qui relève la lune.","At dawn I take over from the moon."]
+},
+"mechanic": {
+"bolt": ["Un écrou de trop… Je vais recompter.","One nut left over… Better count again."],
+"oil": ["Qui a remis de l’huile dans ma tasse ?","Who put oil in my mug again?"],
+"hammer": ["Je prête mes outils. Sauf le marteau. On a vécu des choses.","I lend my tools. Except the hammer. We've been through a lot."],
+"squeak": ["Ce grincement ? C’est mon genou, pas ton essieu.","That squeak? My knee, not your axle."],
+"key": ["Ma clé de douze a encore pris le train sans moi.","My twelve-millimeter wrench caught the train without me again."]
+},
+"traveler": {
+"bag": ["Trois paires de chaussettes, et pas une sèche.","Three pairs of socks and not one dry."],
+"home": ["Chez moi ? C’est après le prochain virage. Enfin, je crois.","Home? Just around the next bend. I think."],
+"rum": ["Un fond de rhum et je te raconte la suite.","A drop of rum and I'll tell you the rest."],
+"ticket": ["Ce billet est plus vieux que le chef de gare.","This ticket is older than the stationmaster."],
+"road": ["J’ai raté mon train. Ça m’a fait des vacances.","Missed my train. Closest I've come to a holiday."]
+},
+"place0": {
+"egg": ["Encore un peu et je cuis mon œuf sur le rail.","Any hotter and I'll fry my egg on the rail."],
+"dust": ["Le désert entre par la serrure, ici.","The desert gets in through the keyhole here."]
+},
+"place1": {
+"ice": ["Au Canada, même ma moustache de givre a froid.","Even my frost mustache is freezing in Canada."],
+"cold": ["Ne pose pas tes doigts sur la rampe gelée !","Keep your fingers off that frozen railing!"]
+},
+"place2": {
+"petal": ["Encore des pétales dans la boîte à outils…","More petals in the toolbox…"],
+"bloom": ["Les cerisiers ont fleuri avant le premier train.","The cherry trees bloomed before the first train."]
+},
+"place3": {
+"bird": ["Ce perroquet imite la sirène à la perfection.","That parrot does a perfect train whistle."],
+"jungle": ["La forêt a repris le sentier en deux jours.","Took the forest two days to reclaim the path."]
+},
+"place4": {
+"salt": ["L’air salé du Portugal, c’est bon pour tout sauf l’acier.","Portugal's sea air is good for everything but steel."],
+"gull": ["Une mouette m’a volé mon sandwich. Encore.","A gull stole my sandwich. Again."]
+},
+"place5": {
+"ash": ["J’ai balayé les cendres ce matin. Ça se voit ?","I swept up the ash this morning. Can you tell?"],
+"lava": ["Quand la montagne gronde, mon café tremble.","When the mountain rumbles, my coffee shakes."]
+},
+"place6": {
+"factory_clock": ["En Allemagne, je règle ma montre sur les sirènes des usines.","In Germany I set my watch by the factory whistles."],
+"smoke": ["Le vent tourne. Ferme les fenêtres côté usine.","Wind's turning. Shut the windows facing the factory."]
+},
+"common": {
+"late": ["Le dernier train était en retard de trois soupes.","Last train was three bowls of soup late."],
+"sleep": ["Encore cinq minutes et je dormais debout.","Five more minutes and I'd have fallen asleep standing up."],
+"old": ["Il y avait moins de drones autrefois. Plus de poules, aussi.","Fewer drones in the old days. More chickens, too."],
+"dog": ["Le chien du quai connaît tous les horaires.","The station dog knows the whole timetable."],
+"mail": ["J’espère que le courrier arrive aujourd’hui.","Hope the mail comes today."],
+"quiet": ["Tu entends ? Pas un essieu qui grince. C’est rare.","Hear that? Not a squeaky axle. Rare these days."]
+}
+}
+

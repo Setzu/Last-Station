@@ -12,6 +12,9 @@ extends Node2D
 ## Émis à chaque attaque, avec la cible frappée (locomotive ou vue de wagon).
 signal hit_dealt(target: Node2D)
 signal defeated
+signal damaged(kind: int, amount: int, killed: bool)
+var flight_time := 0.0
+var emp_remaining := 0.0
 
 ## Intervalle entre deux attaques (secondes).
 const ATTACK_INTERVAL := 1.8
@@ -23,7 +26,10 @@ const SPEED := 155.0
 ## il disparaît quand ils atteignent zéro.
 const MAX_HP := 30
 
-enum State { FLYING, ATTACKING }
+enum State { FLYING, ATTACKING, ENTERING }
+const ENTRANCE_DURATION := 2.4
+var _entry_start := Vector2.ZERO
+var _entry_elapsed := 0.0
 
 ## Élément du train visé (locomotive ou vue de wagon).
 var target: Node2D
@@ -34,6 +40,38 @@ var max_hp := MAX_HP
 var attack_damage := 5
 var enemy_type := 0
 var is_boss := false
+var visual_size := Vector2(43.0, 23.0)
+var shielded := false:
+	set(value):
+		if shielded != value:
+			shielded = value
+			queue_redraw()
+
+func _draw() -> void:
+	if shielded:
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.49))
+		draw_circle(Vector2.ZERO, 114, Color(0.1, 0.9, 1.0, 0.15))
+		draw_arc(Vector2.ZERO, 114, 0, TAU, 72, Color("7cefff"), 3.0, true)
+		draw_arc(Vector2.ZERO, 108, 0, TAU, 72, Color("3598af"), 1.5, true)
+var module: Sprite2D
+var module_hp := 0
+
+func aim_point() -> Vector2:
+	return module.global_position if module_hp > 0 else global_position
+
+func expose_module(index: int) -> void:
+	module = get_node("Module%d" % index)
+	module_hp = ceili(max_hp * preload("res://balance.gd").MODULE_SHARE)
+	module.self_modulate = Color("ffac60")
+
+func _break_module() -> void:
+	module.hide()
+	var fx := get_tree().get_first_node_in_group("combat_fx")
+	if fx:
+		fx.call("explosion", module.global_position, 1.8)
+	var audio := get_tree().get_first_node_in_group("game_audio")
+	if audio:
+		audio.call("play_effect","boss_explosion.mp3")
 var move_speed := SPEED
 var attack_range := ATTACK_RANGE
 var attack_interval := ATTACK_INTERVAL
@@ -59,6 +97,7 @@ const FRAMES := [
 ]
 
 func _set_sprite(frame: Rect2, dimensions: Vector2) -> void:
+	visual_size = dimensions
 	body.region_rect = frame
 	body.scale = dimensions / frame.size
 
@@ -120,34 +159,120 @@ func _update_health_bar() -> void:
 ## Définit la cible et lance la phase d'approche.
 func fly_to(t: Node2D) -> void:
 	target = t
+	if is_boss:
+		return # Un changement de cible ne déplace pas le boss.
 	state = State.FLYING
 	beam.visible = false
 
 
+func enter_arena(center: Vector2) -> void:
+	_entry_start = global_position
+	_hover_anchor = center
+	_entry_elapsed = 0.0
+	state = State.ENTERING
+	health_bar.hide()
+
+
+func advance_entrance(delta: float) -> void:
+	_entry_elapsed = minf(ENTRANCE_DURATION, _entry_elapsed + delta)
+	var progress := _entry_elapsed / ENTRANCE_DURATION
+	global_position = _entry_start.lerp(_hover_anchor, progress * (2.0 - progress))
+	if progress >= 1.0:
+		global_position = _hover_anchor
+		state = State.ATTACKING
+		_attack_timer = attack_interval * 0.65
+		flight_time = 0.0
+
+
+func can_be_targeted() -> bool:
+	return hp > 0 and state != State.ENTERING
+
+
+## Renvoie un score normalisé [0..1] si `world_point` touche la zone de sélection
+## confortable (souris et tactile) de cet ennemi, sinon -1.0.
+func hit_test_score(world_point: Vector2) -> float:
+	if not can_be_targeted() or is_queued_for_deletion():
+		return -1.0
+	var rx := maxf(32.0, visual_size.x * 0.5 + 14.0)
+	var ry := maxf(32.0, visual_size.y * 0.5 + 14.0)
+	var d := world_point - global_position
+	var nx := d.x / rx
+	var ny := d.y / ry
+	var norm_sq := nx * nx + ny * ny
+	var best := sqrt(norm_sq) if norm_sq <= 1.0 else -1.0
+	if is_boss and module_hp > 0:
+		var m_dist := world_point.distance_to(aim_point())
+		if m_dist <= 30.0:
+			var m_score := m_dist / 30.0
+			best = m_score if best < 0.0 else minf(best, m_score)
+	return best
+
+
 ## Applique des dégâts (projectile de la tourelle) ;
 ## détruit le drone quand ses points de vie atteignent zéro.
-func take_damage(amount: int) -> void:
-	if hp <= 0:
+func take_damage(amount: int, weapon: int = -1) -> void:
+	if not can_be_targeted():
 		return
-	for ally in get_parent().get_children():
-		if ally is Drone and ally != self and ally.enemy_type == 6 and ally.hp > 0 and ally.global_position.distance_to(global_position) < 160:
-			amount = maxi(1, int(amount * 0.65))
-			break
-	hp = maxi(0, hp - amount)
+	if shielded:
+		amount = maxi(1, roundi(amount * 0.5))
+	if weapon != 3:
+		for ally in get_parent().get_children():
+			if ally is Drone and ally != self and ally.enemy_type == 6 and ally.hp > 0 and ally.global_position.distance_to(global_position) < 160:
+				amount = maxi(1, int(amount * 0.65))
+				break
+	var dealt := mini(hp, amount)
+	if module_hp > 0:
+		module_hp = maxi(0, module_hp - dealt)
+		if module_hp == 0:
+			_break_module()
+	hp -= dealt
+	damaged.emit(weapon, dealt, hp == 0)
 	_update_health_bar()
 	if hp <= 0:
 		var fx := get_tree().get_first_node_in_group("combat_fx")
 		if fx != null:
-			fx.call("explosion", global_position, 2.6 if is_boss else (1.4 if enemy_type in [1, 2] else 0.9))
+			if is_boss:
+				fx.call("explosion", global_position, 2.6)
+			elif enemy_type in [1, 2]:
+				fx.call("explosion", global_position, 1.4, "drone_heavy_destroyed.wav")
+			else:
+				fx.call("explosion", global_position, 0.9, "drone_light_destroyed.wav")
 		defeated.emit()
 		queue_free()
 	else:
 		_flash_body()
 
 
+## Immobilise le drone et suspend ses attaques sans infliger de dégâts.
+func apply_emp(duration: float) -> void:
+	if not can_be_targeted() or duration <= 0.0:
+		return
+	emp_remaining = maxf(emp_remaining, duration)
+	shielded = false
+	if is_instance_valid(beam):
+		beam.visible = false
+
+
+func is_stunned() -> bool:
+	return emp_remaining > 0.0
+
+
 func _process(delta: float) -> void:
+	if state == State.ENTERING:
+		return
+	flight_time += delta
 	_update_shots(delta)
 	if hp <= 0 or target == null or not is_instance_valid(target):
+		return
+	if emp_remaining > 0.0:
+		emp_remaining = maxf(0.0, emp_remaining - delta)
+		if emp_remaining > 0.0:
+			body.modulate = Color(0.55, 0.92, 1.38)
+			body.position.x = sin(flight_time * 55.0) * 1.8
+		else:
+			body.modulate = Color.WHITE
+			body.position.x = 0.0
+		_update_health_bar()
 		return
 	var offset := target.global_position - global_position
 	if state == State.FLYING:
@@ -160,8 +285,8 @@ func _process(delta: float) -> void:
 			global_position += offset.normalized() * move_speed * delta
 	else:
 		# Posé : léger balancement vertical, toujours face à la cible.
-		body.rotation = offset.normalized().x * 0.12
-		global_position = _hover_anchor + Vector2(0.0, sin(Time.get_ticks_msec() * 0.004) * 4.0)
+		body.rotation = 0.0 if is_boss else offset.normalized().x * 0.12
+		global_position = _hover_anchor + Vector2(0.0, sin(flight_time * 4.0) * 4.0)
 		_attack_timer += delta
 		if _attack_timer >= attack_interval:
 			_attack_timer -= attack_interval
@@ -171,6 +296,8 @@ func _process(delta: float) -> void:
 
 ## Attaque la cible : retours visuels, puis notification de main.gd.
 func _strike() -> void:
+	if not can_be_targeted():
+		return
 	_flash_body()
 	if enemy_type == 4:
 		for ally in get_parent().get_children():
@@ -180,7 +307,7 @@ func _strike() -> void:
 	if enemy_type == 5:
 		var fx := get_tree().get_first_node_in_group("combat_fx")
 		if fx != null:
-			fx.call("explosion", global_position, 1.1)
+			fx.call("explosion", global_position, 1.1, "drone_light_destroyed.wav")
 		hit_dealt.emit(target)
 		hp = 0
 		queue_free()
@@ -245,6 +372,33 @@ func _show_beam() -> void:
 func configure_boss(kind: int) -> void:
 	is_boss = true
 	enemy_type = 2
+	const Rules = preload("res://balance.gd")
+	if kind in [Rules.BASTION, Rules.TRACKER]:
+		body.texture = preload("res://assets/sprites/bastion_tracker.png")
+		if kind == Rules.BASTION:
+			_set_sprite(Rect2(0, 36, 1254, 570), Vector2(198, 90))
+		else:
+			_set_sprite(Rect2(0, 710, 1254, 448), Vector2(220, 79))
+		attack_interval = 2.8
+		return
+	if kind == Rules.CITADEL:
+		visual_size = Vector2(308.0, 121.0)
+		body.texture = preload("res://assets/sprites/iron_citadel.png")
+		body.region_enabled = false
+		body.scale = Vector2(308, 121) / body.texture.get_size()
+		health_bar.hide()
+		for i in 2:
+			var part := Sprite2D.new()
+			part.name = "Module%d" % i
+			part.texture = preload("res://rail_ui.gd").weapon(2 if i == 0 else 4)
+			part.position = Vector2(-85 + i * 140, -23)
+			part.scale = Vector2(-60, 33) / part.texture.get_size()
+			add_child(part)
+		expose_module(0)
+		move_speed = 88.0
+		attack_range = 178.0
+		attack_interval = 3.6
+		return
 	body.texture = preload("res://assets/sprites/convoy.png")
 	_set_sprite(Rect2(546, 1128, 540, 262), Vector2(112 + kind * 8, 56))
 	var tint: Color = [Color("ff825c"), Color("86ffab"), Color("85bcff"), Color("ffcb63"), Color("de95ff")][kind]
@@ -252,5 +406,3 @@ func configure_boss(kind: int) -> void:
 	move_speed = 105.0
 	attack_range = 125.0
 	attack_interval = 2.8 if kind != 0 else 3.5
-
-

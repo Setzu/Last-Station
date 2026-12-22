@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="720" height="488" viewBox="0 0 180 122">
+<defs>
+ <g id="leaf" stroke="#163a29" stroke-width=".8">
+  <path d="M0 0Q2-11 17-8Q12 4 0 0" fill="#4a9449"/>
+  <path d="M0 0Q6-6 15-7" fill="none" stroke="#b3ce60"/>
+ </g>
+</defs>
+<path d="M12 80Q-2 61 14 54T21 31Q43 30 55 35M121 33Q148 40 158 30Q178 41 166 53T169 82" stroke="#173625" fill="none" stroke-width="3"/>
+<path d="M12 80Q-2 61 14 54T21 31Q43 30 55 35M121 33Q148 40 158 30Q178 41 166 53T169 82" stroke="#92af45" fill="none"/>
+<use xlink:href="#leaf" transform="translate(10 58) rotate(98)"/>
+<use xlink:href="#leaf" transform="translate(13 53) rotate(-38)"/>
+<use xlink:href="#leaf" transform="translate(16 47) rotate(45)"/>
+<use xlink:href="#leaf" transform="translate(20 34) rotate(168)"/>
+<use xlink:href="#leaf" transform="translate(21 33) rotate(-40)"/>
+<use xlink:href="#leaf" transform="translate(21 33) rotate(54)"/>
+<use xlink:href="#leaf" transform="translate(33 31) rotate(6)"/>
+<use xlink:href="#leaf" transform="translate(42 34) rotate(52)"/>
+<use xlink:href="#leaf" transform="translate(159 33) rotate(198)"/>
+<use xlink:href="#leaf" transform="translate(155 32) rotate(-40)"/>
+<use xlink:href="#leaf" transform="translate(168 45) rotate(95)"/>
+<use xlink:href="#leaf" transform="translate(164 59) rotate(48)"/>
+<use xlink:href="#leaf" transform="translate(164 63) rotate(130)"/>
+<use xlink:href="#leaf" transform="translate(27 111) rotate(205)"/>
+<use xlink:href="#leaf" transform="translate(28 110) rotate(265)"/>
+<use xlink:href="#leaf" transform="translate(28 110) rotate(0)"/>
+<use xlink:href="#leaf" transform="translate(150 111) rotate(-25)"/>
+<use xlink:href="#leaf" transform="translate(151 111) rotate(210)"/>
+<use xlink:href="#leaf" transform="translate(153 110) rotate(20)"/>
+<path d="M15 37L9 26L18 31L18 20L23 31L31 26L25 37ZM151 110L144 99L152 102L156 94L157 105L164 101Z" fill="#ff7638" stroke="#a63320"/>
+<path d="M17 35L19 27L22 35ZM150 105L155 100L154 108Z" fill="#ffd158"/>
+</svg>

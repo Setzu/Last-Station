@@ -30,13 +30,14 @@ mouse_filter = 2
 color = Color(1, 1, 1, 0.18)
 
 [node name="Label" type="Label" parent="."]
+visible = false
 custom_minimum_size = Vector2(110, 76)
 layout_mode = 3
 offset_right = 110.0
 offset_bottom = 76.0
 theme_override_font_sizes/font_size = 14
 mouse_filter = 2
-text = "Wagon"
+text = "Détruit\nà réparer"
 horizontal_alignment = 1
 vertical_alignment = 1
 

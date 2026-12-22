@@ -25,7 +25,10 @@ const BAR_COLOR_CRITICAL := Color(0.9, 0.25, 0.2)
 
 var wagon: Wagon
 var art
-var tooltip_area: Control
+var tooltip_area: WagonHover
+var is_selected := false
+var armor_hidden := false
+var _last_touch_msec := -1000
 
 @onready var body: ColorRect = $Body
 @onready var hover: ColorRect = $Hover
@@ -45,7 +48,7 @@ func _ready() -> void:
 	label.position.y = -4
 	mouse_entered.connect(_on_mouse_entered)
 	mouse_exited.connect(_on_mouse_exited)
-	tooltip_area = Control.new()
+	tooltip_area = WagonHover.new()
 	tooltip_area.size = Vector2(110, 76)
 	tooltip_area.mouse_filter = Control.MOUSE_FILTER_PASS
 	tooltip_area.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -59,26 +62,24 @@ func _ready() -> void:
 ## ou destruction par les drones).
 func refresh() -> void:
 	if wagon != null:
+		label.visible = wagon.is_destroyed()
 		if wagon.is_destroyed():
 			body.color = COLOR_DESTROYED
-			label.text = "Détruit\nà réparer"
 		elif wagon.type == Wagon.TYPE_PRODUCTION:
 			body.color = COLOR_PRODUCTION
-			label.text = "Production\nNiv. %d" % wagon.level
 		elif wagon.type == Wagon.TYPE_STORAGE:
 			body.color = COLOR_STORAGE
-			label.text = "Stockage\nNiv. %d" % wagon.level
 		else:
 			body.color = Color.GRAY
-			label.text = wagon.type.capitalize() + "\nNiv. %d" % wagon.level
 	if art != null and wagon != null:
 		art.kind = wagon.type
 		art.damaged = wagon.is_destroyed()
-		art.armor_level = wagon.armor_level
+		art.armor_level = 1 if armor_hidden else wagon.armor_level
+		art.selected = is_selected
 		art.health_ratio = float(wagon.hp) / maxf(1.0, wagon.max_hp)
 		art.queue_redraw()
 	if tooltip_area != null and wagon != null:
-		tooltip_area.tooltip_text = wagon.type_label() + " — Niv. %d\n" % wagon.level + Wagon.role_description(wagon.type) + "\n" + wagon.stats_text()
+		tooltip_area.configure(wagon)
 	_refresh_health_bar()
 
 
@@ -106,9 +107,50 @@ func _bar_color(ratio: float) -> Color:
 	return BAR_COLOR_CRITICAL
 
 
-func _input_event(_viewport: Viewport, event: InputEvent, _shape_idx: int) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+func set_selected(value: bool) -> void:
+	is_selected = value
+	if art != null:
+		art.selected = value
+		art.queue_redraw()
+
+
+func set_targeting_state(active: bool, compatible: bool) -> void:
+	if not active:
+		modulate = Color.WHITE
+	elif compatible:
+		modulate = Color.WHITE
+	else:
+		modulate = Color(0.55, 0.60, 0.62, 0.92)
+
+
+func _emit_click_dedup(event: InputEvent) -> bool:
+	var now := Time.get_ticks_msec()
+	if event is InputEventScreenTouch and event.pressed:
+		_last_touch_msec = now
 		clicked.emit(wagon)
+		return true
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if now - _last_touch_msec < 220:
+			return true
+		clicked.emit(wagon)
+		return true
+	return false
+
+
+func _is_wagon_click_active() -> bool:
+	var game := get_tree().current_scene
+	if game == null:
+		return true
+	if bool(game.get("station_reached")):
+		return true
+	var pm = game.get("power_manager")
+	return pm != null and str(pm.selected_power_id) != ""
+
+
+func _input_event(_viewport: Viewport, event: InputEvent, _shape_idx: int) -> void:
+	if not _is_wagon_click_active():
+		return
+	_emit_click_dedup(event)
 
 
 func _on_mouse_entered() -> void:
@@ -121,7 +163,57 @@ func _on_mouse_exited() -> void:
 	hover.visible = false
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 
+class WagonHover extends Control:
+	const UI = preload("res://rail_ui.gd")
+	const CONTENT_WIDTH := 340
+	const ICON_WIDTH := 48
+	const HEADER_GAP := 10
+	var kind: String
+
+	func configure(item: Wagon) -> void:
+		kind = item.type
+		tooltip_text = "%s — Niv. %d\n%s\n%s" % [
+			item.type_label(), item.level, Wagon.role_description(kind), item.stats_text(true)]
+
+	func _make_custom_tooltip(for_text: String) -> Object:
+		var parts := for_text.split("\n", true, 2)
+		var box := VBoxContainer.new()
+		box.custom_minimum_size.x = CONTENT_WIDTH
+		box.add_theme_constant_override("separation", 7)
+		var header := HBoxContainer.new()
+		header.add_theme_constant_override("separation", HEADER_GAP)
+		box.add_child(header)
+		var icon := TextureRect.new()
+		icon.texture = UI.wagon(kind)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.custom_minimum_size = Vector2(ICON_WIDTH, 32)
+		header.add_child(icon)
+		header.add_child(_line(parts[0], UI.GOLD, 16, CONTENT_WIDTH - ICON_WIDTH - HEADER_GAP))
+		box.add_child(_line(parts[1], Color("bfd5d6"), 13))
+		var rule := ColorRect.new()
+		rule.color = Color("48646a")
+		rule.custom_minimum_size.y = 1
+		box.add_child(rule)
+		for stat in parts[2].split("\n", false):
+			var tint := Color("ff997f") if stat.begins_with("DÉTRUIT") else UI.PAPER
+			box.add_child(_line(stat, tint, 14))
+		return box
+
+	func _line(value: String, tint: Color, font_size: int, width: int = CONTENT_WIDTH) -> Label:
+		var line := Label.new()
+		# Godot mesure la fenêtre avant que les conteneurs répartissent la largeur.
+		line.size.x = width
+		line.text = value
+		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.add_theme_color_override("font_color", tint)
+		line.add_theme_font_size_override("font_size", font_size)
+		return line
+
+
 func _tooltip_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+	if not _is_wagon_click_active():
+		return
+	if _emit_click_dedup(event):
 		tooltip_area.accept_event()
-		clicked.emit(wagon)

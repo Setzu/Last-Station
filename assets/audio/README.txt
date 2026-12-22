@@ -1,4 +1,6 @@
 Optional WAV files (place directly here):
+menu_button_hover.wav — survol des boutons des menus hors gameplay
+menu_button_click.wav — activation des boutons des menus hors gameplay
 turret_shot.wav
 train_running.wav
 train_whistle.wav
@@ -16,14 +18,14 @@ achievement_unlock.wav : son de succès (facultatif)
 
 music_boss.wav
 boss_warning.wav
-boss_explosion.wav
+boss_explosion.mp3 — destruction d’un boss
 
-V28 — armes optionnelles (repli sur turret_shot.wav) :
-cannon_shot.wav
-missile_shot.wav
-laser_shot.wav
-tesla_shot.wav
-antiair_shot.wav
+Tirs des tourelles (repli sur turret_shot.wav pour la mitrailleuse)
+cannon_shot.wav — canon lourd
+missile_shot.wav — lance-missiles
+laser_shot.wav — laser
+tesla_shot.wav — Tesla
+antiair_shot.wav — canon antiaérien
 
 music_tropical.wav
 music_coast.wav
@@ -33,6 +35,9 @@ music_industrial.wav
 V33 — impacts et explosions optionnels :
 impact.wav
 enemy_explosion.wav
+drone_light_destroyed.wav — destruction des drones légers et autodétonation des kamikazes
+drone_heavy_destroyed.wav — destruction des drones lourds (types 1 et 2)
+target_lock.wav — verrouillage / annulation du ciblage prioritaire en trajet
 
 Transactions en gare — un effet par opération réussie
 turret_purchase.wav — installation ou remplacement de tourelle

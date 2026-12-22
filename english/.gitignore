@@ -1,0 +1,4 @@
+.vone_test/
+*.log
+game/.godot/
+assets/previews/

@@ -13,11 +13,12 @@ config_version=5
 config/name="Last Station"
 run/main_scene="res://menu.tscn"
 config/features=PackedStringArray("4.7")
+config/icon="res://assets/ui/app_icon.png"
+config/windows_native_icon="res://assets/ui/app_icon.ico"
 
 [autoload]
 
 AudioSettings="*res://audio_settings.gd"
-
 Achievements="*res://achievements.gd"
 SaveGame="*res://save_game.gd"
 MusicManager="*res://music_manager.gd"
@@ -30,7 +31,11 @@ window/size/window_width_override=1600
 window/size/window_height_override=900
 window/stretch/mode="canvas_items"
 
+[gui]
+
+theme/custom="res://assets/ui/rail_theme.tres"
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
-
+textures/vram_compression/import_etc2_astc=true

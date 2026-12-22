@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="720" height="488" viewBox="0 0 180 122">
+<defs>
+ <g id="flower">
+  <path d="M0-2C-6-10 6-10 1-2C7-8 10 2 2 0C11 4 2 10 1 2C0 10-10 6-2 1C-11 3-8-7 0-2" fill="#ffc4d8" stroke="#a94a67" stroke-width=".65"/>
+  <circle r="2.4" fill="#ee7895"/><circle r="1.1" fill="#ffdb8d"/>
+ </g>
+</defs>
+<path d="M7 34Q32 37 60 24L45 31L70 29L30 36L24 45L25 37L9 38ZM169 35L149 32L134 20L142 30L113 28L146 36L161 39Z" fill="#392129" stroke="#211518"/>
+<path d="M12 35L35 33L52 27M165 35L148 33L138 25" stroke="#a25441" fill="none"/>
+<use xlink:href="#flower" transform="translate(13 34) rotate(0) scale(0.85)"/>
+<use xlink:href="#flower" transform="translate(23 30) rotate(37) scale(1)"/>
+<use xlink:href="#flower" transform="translate(29 37) rotate(74) scale(0.65)"/>
+<use xlink:href="#flower" transform="translate(36 30) rotate(111) scale(0.85)"/>
+<use xlink:href="#flower" transform="translate(50 27) rotate(148) scale(1)"/>
+<use xlink:href="#flower" transform="translate(63 29) rotate(185) scale(0.65)"/>
+<use xlink:href="#flower" transform="translate(123 27) rotate(222) scale(0.85)"/>
+<use xlink:href="#flower" transform="translate(143 30) rotate(259) scale(1)"/>
+<use xlink:href="#flower" transform="translate(150 36) rotate(296) scale(0.65)"/>
+<use xlink:href="#flower" transform="translate(161 32) rotate(333) scale(0.85)"/>
+<use xlink:href="#flower" transform="translate(138 22) rotate(370) scale(1)"/>
+<use xlink:href="#flower" transform="translate(36 109) rotate(407) scale(0.65)"/>
+<use xlink:href="#flower" transform="translate(151 111) rotate(444) scale(0.85)"/>
+<path d="M9 49Q17 44 14 51Q12 54 9 49M158 47Q167 49 160 52ZM16 114Q17 107 23 113ZM40 115Q46 108 49 114ZM133 112Q139 106 140 113ZM162 111Q167 105 170 110Z" fill="#ffc4d8"/>
+</svg>

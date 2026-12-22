@@ -2,7 +2,7 @@
   {
     "id": "trip1",
     "name": "Premier départ",
-    "desc": "Terminer 1 trajet(s).",
+    "desc": "Terminer un trajet.",
     "key": "trips",
     "target": 1,
     "tier": 0,
@@ -11,7 +11,7 @@
   {
     "id": "trip5",
     "name": "Sur les rails",
-    "desc": "Terminer 5 trajet(s).",
+    "desc": "Terminer 5 trajets.",
     "key": "trips",
     "target": 5,
     "tier": 0,
@@ -20,7 +20,7 @@
   {
     "id": "trip10",
     "name": "Grand voyageur",
-    "desc": "Terminer 10 trajet(s).",
+    "desc": "Terminer 10 trajets.",
     "key": "trips",
     "target": 10,
     "tier": 1,
@@ -29,7 +29,7 @@
   {
     "id": "trip25",
     "name": "Long courrier",
-    "desc": "Terminer 25 trajet(s).",
+    "desc": "Terminer 25 trajets.",
     "key": "trips",
     "target": 25,
     "tier": 1,
@@ -38,7 +38,7 @@
   {
     "id": "trip50",
     "name": "Au bout du monde",
-    "desc": "Terminer 50 trajet(s).",
+    "desc": "Terminer 50 trajets.",
     "key": "trips",
     "target": 50,
     "tier": 2,
@@ -47,7 +47,7 @@
   {
     "id": "trip100",
     "name": "Le train de l’enfer",
-    "desc": "Terminer 100 trajet(s).",
+    "desc": "Terminer 100 trajets.",
     "key": "trips",
     "target": 100,
     "tier": 3,
@@ -101,7 +101,7 @@
   {
     "id": "texas1",
     "name": "La conquête de l’Ouest I",
-    "desc": "Terminer un trajet dans ce pays.",
+    "desc": "Terminer un trajet aux États-Unis.",
     "key": "texas",
     "target": 1,
     "tier": 0,
@@ -110,7 +110,7 @@
   {
     "id": "texas10",
     "name": "La conquête de l’Ouest",
-    "desc": "Terminer 10 trajets dans ce pays.",
+    "desc": "Terminer 10 trajets aux États-Unis.",
     "key": "texas",
     "target": 10,
     "tier": 1,
@@ -119,7 +119,7 @@
   {
     "id": "japan1",
     "name": "Sous les cerisiers I",
-    "desc": "Terminer un trajet dans ce pays.",
+    "desc": "Terminer un trajet au Japon.",
     "key": "japan",
     "target": 1,
     "tier": 0,
@@ -128,7 +128,7 @@
   {
     "id": "japan10",
     "name": "Sous les cerisiers",
-    "desc": "Terminer 10 trajets dans ce pays.",
+    "desc": "Terminer 10 trajets au Japon.",
     "key": "japan",
     "target": 10,
     "tier": 1,
@@ -137,7 +137,7 @@
   {
     "id": "siberia1",
     "name": "La traversée du Canada I",
-    "desc": "Terminer un trajet dans ce pays.",
+    "desc": "Terminer un trajet au Canada.",
     "key": "siberia",
     "target": 1,
     "tier": 0,
@@ -146,7 +146,7 @@
   {
     "id": "siberia10",
     "name": "La traversée du Canada",
-    "desc": "Terminer 10 trajets dans ce pays.",
+    "desc": "Terminer 10 trajets au Canada.",
     "key": "siberia",
     "target": 10,
     "tier": 1,
@@ -236,7 +236,7 @@
   {
     "id": "cash10000",
     "name": "Fortune ferroviaire",
-    "desc": "Gagner 10000 $ en ventes.",
+    "desc": "Gagner 10 000 $ en ventes.",
     "key": "sales",
     "target": 10000,
     "tier": 1,
@@ -245,7 +245,7 @@
   {
     "id": "cash1000000",
     "name": "Millionnaire",
-    "desc": "Gagner 1000000 $ en ventes.",
+    "desc": "Gagner 1 000 000 $ en ventes.",
     "key": "sales",
     "target": 1000000,
     "tier": 3,
@@ -272,9 +272,9 @@
   {
     "id": "wag10",
     "name": "Géant ferroviaire",
-    "desc": "Posséder 10 wagons.",
+    "desc": "Posséder 8 wagons.",
     "key": "wagons",
-    "target": 10,
+    "target": 8,
     "tier": 2,
     "secret": false
   },
@@ -317,7 +317,7 @@
   {
     "id": "clean5",
     "name": "Intouchable",
-    "desc": "Terminer 5 trajets consécutifs sans dégâts.",
+    "desc": "Finir 5 trajets de suite sans dégâts.",
     "key": "clean",
     "target": 5,
     "tier": 2,
@@ -403,5 +403,114 @@
     "target": 1,
     "tier": 2,
     "secret": false
+  },
+  {
+    "id": "random_rails",
+    "name": "Au gré des rails",
+    "desc": "Terminer une campagne sans jamais sélectionner manuellement une destination.",
+    "key": "random_rails",
+    "target": 1,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "surv_old_school",
+    "name": "À l'ancienne",
+    "desc": "Terminer 20 trajets en Survie avec Inhibiteur actif.",
+    "key": "surv_inhibitor_trips",
+    "target": 20,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "surv_exposed",
+    "name": "À découvert",
+    "desc": "Terminer 20 trajets en Survie avec Sans protection actif.",
+    "key": "surv_no_armor_trips",
+    "target": 20,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "surv_small_convoy",
+    "name": "Petit mais costaud",
+    "desc": "Terminer 30 trajets en Survie avec Convoi réduit actif.",
+    "key": "surv_reduced_trips",
+    "target": 30,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "surv_hell_rails",
+    "name": "L'enfer sur rails",
+    "desc": "Terminer 20 trajets en Survie avec au moins 5 handicaps.",
+    "key": "surv_five_trips",
+    "target": 20,
+    "tier": 3,
+    "secret": false
+  },
+  {
+    "id": "surv_against_odds",
+    "name": "Contre toute attente",
+    "desc": "Terminer 10 trajets en Survie avec les 12 handicaps actifs.",
+    "key": "surv_all_trips",
+    "target": 10,
+    "tier": 3,
+    "secret": false
+  },
+  {
+    "id": "surv_far_horizon",
+    "name": "Toujours plus loin",
+    "desc": "Terminer 50 trajets en Survie, avec ou sans handicap.",
+    "key": "surv_any_trips",
+    "target": 50,
+    "tier": 3,
+    "secret": false
+  },
+  {
+    "id": "full_potential",
+    "name": "À son plein potentiel",
+    "desc": "Maximiser toutes les améliorations permanentes d'un wagon en Campagne.",
+    "key": "full_potential",
+    "target": 1,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "loco_fortress",
+    "name": "Forteresse roulante",
+    "desc": "Maximiser les améliorations de PV et de blindage de la locomotive.",
+    "key": "loco_fortress",
+    "target": 1,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "elite_convoy",
+    "name": "Convoi d'élite",
+    "desc": "Posséder 8 wagons entièrement améliorés en Campagne.",
+    "key": "elite_convoy",
+    "target": 1,
+    "tier": 3,
+    "secret": false
+  },
+  {
+    "id": "beyond_limits",
+    "name": "Au-delà des limites",
+    "desc": "Atteindre le premier palier de maîtrise en mode Survie.",
+    "key": "beyond_limits",
+    "target": 1,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "perfectionist",
+    "name": "Perfectionniste",
+    "desc": "Terminer la campagne avec 8 wagons et une locomotive au maximum.",
+    "key": "perfectionist",
+    "target": 1,
+    "tier": 3,
+    "secret": false
   }
 ]
+

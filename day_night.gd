@@ -1,10 +1,14 @@
 extends Node2D
 
 var sky := ShaderMaterial.new()
+const WeatherFX = preload("res://weather_fx.gd")
+var weather_fx: WeatherFX
 var elapsed := 0.0
 var lighting: ShaderMaterial
 var darkness: float = 0.0
+var clear_sky := 1.0
 var shake_offset := Vector2.ZERO
+var air := preload("res://ambient_particles.gd").new()
 
 func _ready() -> void:
 	# Le ciel reste derrière la gare, les drones et les effets de combat.
@@ -13,8 +17,9 @@ func _ready() -> void:
 	sky_layer.size = Vector2(1280, 200)
 	sky_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sky.shader = preload("res://sky.gdshader")
+	sky.set_shader_parameter("cloud_noise", weather_fx.mist.get_shader_parameter("clouds"))
 	sky_layer.material = sky
-	get_parent().get("biome_art").add_child(sky_layer)
+	get_parent().get("biome_art").sky_root.add_child(sky_layer)
 	var overlay := ColorRect.new()
 	overlay.size = Vector2(1280, 720)
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -23,6 +28,7 @@ func _ready() -> void:
 	lighting.shader = preload("res://night_lighting.gdshader")
 	overlay.material = lighting
 	add_child(overlay)
+	add_child(air)
 
 func _process(delta: float) -> void:
 	var game := get_parent()
@@ -36,17 +42,28 @@ func _process(delta: float) -> void:
 	sky.set_shader_parameter("twilight", twilight)
 	sky.set_shader_parameter("orbit", clampf((clock - 4.0) / 0.8, 0.0, 1.0))
 	lighting.set_shader_parameter("twilight", twilight * (1.0 - night))
-	if not bool(game.get("station_reached")) and str(game.get("trip_event")) == "tunnel" and not bool(game.get("event_pending")) and float(game.get("time_left")) > 12.0:
-		darkness = 1.0
-		sky.set_shader_parameter("night", 0.0)
-		sky.set_shader_parameter("twilight", 0.0)
+	var tunnel = game.tunnel
+	tunnel.update_passage(game, delta)
+	var in_tunnel: bool = tunnel.visible
+	lighting.set_shader_parameter("tunnel_bounds", tunnel.bounds)
+	weather_fx.set_tunnel(tunnel.bounds)
+	# La couverture des intempéries prend le relais des nuages de beau temps.
+	sky.set_shader_parameter("cloud_visibility", maxf(0.0, 1.0 - weather_fx.strength / float(game.get("weather_intensity"))))
+	# Le soleil revient progressivement après une intempérie ou un tunnel.
+	if game.get("weather") != "" or darkness >= 1.0:
+		clear_sky = 0.0
+	else:
+		clear_sky = move_toward(clear_sky, 1.0, delta * 0.42)
+	sky.set_shader_parameter("sun_visibility", clear_sky * (1.0 - smoothstep(3.75, 4.0, clock)))
+	sky.set_shader_parameter("sun_orbit", clampf(clock / 4.0, 0.0, 1.0))
 	var lights := PackedVector4Array()
+	lights.append_array(tunnel.lamps)
 	var head := Vector2(-1000, -1000)
 	var loco: Node2D = game.get("locomotive")
 	if is_instance_valid(loco):
 		head = loco.position + Vector2(81, -10)
 		var cabin := loco.position + Vector2(16, -22)
-		lights.append(Vector4(cabin.x, cabin.y, 59, 0.88))
+		lights.append(Vector4(cabin.x, cabin.y, 59, 0.88 + 0.09 * sin(elapsed * 4.2)))
 		lights.append(Vector4(head.x, head.y, 82, 1.15))
 	var views: Dictionary = game.get("wagon_views")
 	for view in views.values():
@@ -67,7 +84,8 @@ func _process(delta: float) -> void:
 				lights.append(Vector4(coil.x, coil.y, 58 * view.scale.x, intensity))
 			"raffinage": point = Vector2(91, 34)
 		var p: Vector2 = view.position + point * view.scale
-		lights.append(Vector4(p.x, p.y, 79 * view.scale.x, intensity))
+		var pulse := 1.0 + 0.12 * sin(elapsed * 3.2 + p.x)
+		lights.append(Vector4(p.x, p.y, 79 * view.scale.x * pulse, intensity))
 	var sign_pos := Vector2(-2000, -2000)
 	var station: Node2D = game.get("station_root")
 	if is_instance_valid(station) and station.visible:
@@ -75,8 +93,9 @@ func _process(delta: float) -> void:
 		for x in [206, 251, 451, 640, 829, 1029, 1074]:
 			var p := station.position + Vector2(x, 369 if x in [206, 251, 1029, 1074] else 343)
 			if p.x > -150 and p.x < 1430:
-				lights.append(Vector4(p.x, p.y, 106 if x in [251, 1029] else 137, 1.02))
-		sign_pos = station.position + Vector2(640, 233)
+				var shimmer := 0.09 * sin(elapsed * 2.4 + x) + 0.04 * sin(elapsed * 5.3 + x)
+				lights.append(Vector4(p.x, p.y, 106 if x in [251, 1029] else 137, 1.02 + shimmer))
+		sign_pos = game.station_sign.global_position
 	lighting.set_shader_parameter("station_sign", sign_pos)
 	var fx := get_tree().get_first_node_in_group("combat_fx")
 	if fx != null:
@@ -98,6 +117,5 @@ func _process(delta: float) -> void:
 	lighting.set_shader_parameter("headlight", head)
 	lighting.set_shader_parameter("light_count", count)
 	lighting.set_shader_parameter("lights", lights)
-
-
-
+	lighting.set_shader_parameter("lantern", 1.0 + 0.14 * sin(elapsed * 4.1) + 0.07 * sin(elapsed * 8.7))
+	air.update_air(delta, game, darkness, weather_fx.strength, in_tunnel, shake_offset)

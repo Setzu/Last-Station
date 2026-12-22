@@ -132,22 +132,6 @@ offset_bottom = 695.0
 theme_override_constants/separation = 10
 alignment = 1
 
-[node name="PanelTitle" type="Label" parent="WagonPanel" unique_id=500000003]
-layout_mode = 2
-theme_override_font_sizes/font_size = 28
-text = "Wagon"
-horizontal_alignment = 1
-
-[node name="TypeLabel" type="Label" parent="WagonPanel" unique_id=500000004]
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-text = "Type"
-horizontal_alignment = 1
-
-[node name="LevelLabel" type="Label" parent="WagonPanel" unique_id=500000005]
-layout_mode = 2
-text = "Niveau 1"
-horizontal_alignment = 1
 
 [node name="StatsLabel" type="Label" parent="WagonPanel" unique_id=500000006]
 layout_mode = 2
@@ -178,9 +162,4 @@ text = "Mitrailleuse"
 custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 text = "Réparer"
-
-[node name="CloseButton" type="Button" parent="WagonPanel" unique_id=500000008]
-custom_minimum_size = Vector2(0, 40)
-layout_mode = 2
-text = "Fermer"
 

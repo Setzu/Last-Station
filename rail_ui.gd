@@ -67,16 +67,103 @@ static func button(b: Button, art: Texture2D = null, width := 28, primary := fal
 	focus.draw_center = false
 	b.add_theme_stylebox_override("focus", focus)
 
-static func window(d: AcceptDialog) -> void:
-	var panel := plate(STEEL, Color("bc9157"), 16)
+static func popup_menu(menu: PopupMenu) -> void:
+	if menu == null:
+		return
+	var panel := plate(Color("0e2227"), Color("c99853"), 6)
+	panel.border_width_top = 2
+	panel.shadow_color = Color(0, 0, 0, 0.55)
+	panel.shadow_size = 8
+	menu.add_theme_stylebox_override("panel", panel)
+	var hover := plate(Color("244a50"), GOLD, 4)
+	menu.add_theme_stylebox_override("hover", hover)
+	menu.add_theme_color_override("font_color", PAPER)
+	menu.add_theme_color_override("font_hover_color", GOLD)
+	menu.add_theme_color_override("font_disabled_color", Color("7a8e91"))
+	menu.add_theme_font_size_override("font_size", 14)
+
+static func window(d: AcceptDialog, primary_ok := false, add_header := false) -> void:
+	d.borderless = true
+	d.exclusive = true
+	var panel := plate(STEEL, Color("c99853"), 20)
 	panel.border_width_top = 3
+	panel.set_corner_radius_all(4)
 	d.add_theme_stylebox_override("panel", panel)
-	d.add_theme_stylebox_override("embedded_border", plate(Color("203a3c"), GOLD, 1))
-	d.add_theme_color_override("title_color", PAPER)
-	d.get_label().add_theme_color_override("font_color", PAPER)
-	button(d.get_ok_button())
+	var border := plate(Color("163035"), GOLD, 1)
+	border.set_corner_radius_all(4)
+	d.add_theme_stylebox_override("embedded_border", border)
+	d.add_theme_stylebox_override("embedded_unfocused_border", plate(Color("12262b"), Color("7f6a46"), 1))
+	d.add_theme_color_override("title_color", GOLD)
+	d.add_theme_font_size_override("title_font_size", 17)
+	d.add_theme_constant_override("buttons_separation", 18)
+	d.add_theme_constant_override("buttons_min_width", 142)
+	d.add_theme_constant_override("buttons_min_height", 40)
+	var msg := d.get_label()
+	if msg != null and (add_header or d.dialog_text != ""):
+		msg.add_theme_color_override("font_color", PAPER)
+		msg.add_theme_font_size_override("font_size", 15)
+		msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		msg.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		msg.custom_minimum_size.x = 380.0
+	var ok := d.get_ok_button()
+	ok.custom_minimum_size = Vector2(142, 40)
+	ok.add_theme_font_size_override("font_size", 15)
+	button(ok, null, 24, primary_ok)
 	if d is ConfirmationDialog:
-		button(d.get_cancel_button())
+		var cancel: Button = (d as ConfirmationDialog).get_cancel_button()
+		cancel.custom_minimum_size = Vector2(142, 40)
+		cancel.add_theme_font_size_override("font_size", 15)
+		button(cancel, null, 24, false)
+	if add_header and not d.has_meta("styled_header"):
+		d.set_meta("styled_header", true)
+		var body := VBoxContainer.new()
+		body.name = "StyledBody"
+		body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		body.add_theme_constant_override("separation", 12)
+		var hdr := VBoxContainer.new()
+		hdr.name = "StyledHeader"
+		hdr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hdr.add_theme_constant_override("separation", 8)
+		var title_lbl := Label.new()
+		title_lbl.name = "TitleLabel"
+		title_lbl.text = d.title.to_upper()
+		title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		title_lbl.add_theme_font_size_override("font_size", 18)
+		title_lbl.add_theme_color_override("font_color", GOLD)
+		hdr.add_child(title_lbl)
+		var sep := ColorRect.new()
+		sep.custom_minimum_size.y = 1
+		sep.color = Color("c9985388")
+		sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hdr.add_child(sep)
+		body.add_child(hdr)
+		var msg_lbl := Label.new()
+		msg_lbl.name = "MessageLabel"
+		msg_lbl.text = d.dialog_text
+		msg_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		msg_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		msg_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		msg_lbl.custom_minimum_size = Vector2(430, 48)
+		msg_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		msg_lbl.add_theme_color_override("font_color", PAPER)
+		msg_lbl.add_theme_font_size_override("font_size", 15)
+		msg_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		body.add_child(msg_lbl)
+		if msg != null:
+			msg.hide()
+		d.add_child(body)
+		var sync := func() -> void:
+			if is_instance_valid(title_lbl):
+				title_lbl.text = d.title.to_upper()
+			if is_instance_valid(msg_lbl):
+				msg_lbl.text = d.dialog_text
+			if msg != null and is_instance_valid(msg):
+				msg.hide()
+		d.about_to_popup.connect(sync)
+		d.visibility_changed.connect(func() -> void:
+			if d.visible:
+				sync.call())
 
 static func heading(parent: Container, title: String, art: Texture2D, width := 76) -> Label:
 	var row := HBoxContainer.new()

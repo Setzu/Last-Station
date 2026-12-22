@@ -1,0 +1,9 @@
+[gd_resource type="Theme" load_steps=2 format=3]
+
+[ext_resource type="StyleBox" path="res://assets/ui/tooltip_frame.tres" id="1_frame"]
+
+[resource]
+TooltipPanel/styles/panel = ExtResource("1_frame")
+TooltipLabel/colors/font_color = Color(1, 0.941, 0.82, 1)
+TooltipLabel/font_sizes/font_size = 14
+TooltipLabel/constants/line_spacing = 4

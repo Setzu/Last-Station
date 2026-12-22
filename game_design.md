@@ -1,0 +1,392 @@
+# Last Station — Document de Game Design
+
+> Version de référence : **`v1.0`**  
+> Moteur : **Godot 4.7.1** (`gl_compatibility`, résolution de référence `1280×720`, fenêtre par défaut `1600×900`)  
+> Plateformes cibles : **PC** (souris / clavier) et **Android** (tactile / responsive)  
+> Signature d'équilibrage standard (`balance.gd`) : `4140456377`
+
+---
+
+## 1. Concept & piliers de gameplay
+
+**Last Station** est un jeu de gestion et de défense ferroviaire en vue latérale. Le joueur commande un convoi blindé traversant sept biomes hostiles, pris d'assaut par des drones et des boss mécaniques.
+
+Piliers du jeu :
+- **Rythme alterné Station / Trajet** : phase stratégique à l'arrêt (commerce, construction, améliorations, choix d'itinéraire et de pouvoirs) suivie d'une phase d'action temps réel (défense, production, gestion des pouvoirs et de la vitesse `×1 / ×2 / ×4`).
+- **Lisibilité permanente du train** : les interfaces de gestion des wagons et des pouvoirs s'ouvrent dans des panneaux contextuels horizontaux sous les rails, sans jamais masquer le convoi ni la station.
+- **Équilibre économique sans softlock** : les ressources accumulées sont toujours conservées même en cas de destruction des wagons de stockage, et la locomotive assure un minimum vital de production et de capacité.
+- **Haute rejouabilité** : réseau ferroviaire embranché, 2 modes de jeu distincts, 12 handicaps cumulables en Survie, paliers de maîtrise infinis, classement unifié local et 57 succès.
+
+---
+
+## 2. Boucle de jeu principale
+
+1. **En station (zone sûre)** :
+   - Les tourelles cessent de tirer, les drones ennemis sont nettoyés, la production est suspendue et les effets/recharges de pouvoirs sont réinitialisés.
+   - Trois services intégrés aux bâtiments de la gare : **Atelier** (achat de wagons), **Garage** (réparations, améliorations structurelles et d'armement), **Comptoir** (vente des ressources accumulées).
+   - Gestion des **pouvoirs actifs** directement depuis les 4 emplacements circulaires du HUD inférieur (plus le bouton engrenage de gestion générale).
+   - Consultation facultative de l'**Itinéraire** pour planifier la destination suivante ou laisser le hasard décider.
+   - Clic sur **Repartir** : confirmation éventuelle si des ressources non vendues l'exigent, tirage unique si aucune destination n'est sélectionnée, puis départ immédiat.
+2. **En trajet (action temps réel)** :
+   - Défilement du décor en parallaxe et avancement du cycle jour/nuit.
+   - Production continue de ressources (suspendue si le stock atteint ou dépasse la capacité maximale **ou lorsque le train est immobilisé par une panne**).
+   - Apparition périodique de vagues de drones (y compris lorsqu'un boss est présent, sauf événement `peace`).
+   - Sur les trajets de boss, arrivée du boss avant l'entrée en gare ; le train ralentit et reste en approche (`STATION_APPROACH`) tant que le boss n'est pas vaincu.
+   - Déclenchement des pouvoirs actifs équipés, **ciblage prioritaire manuel** d'un ennemi au clic/toucher, gestion de la vitesse de simulation (`×1`, `×2`, `×4`) et consultation/réglage du convoi via le panneau contextuel.
+3. **Fin de trajet / Fin de partie** :
+   - Arrivée en station : bilan de trajet, sauvegarde automatique, déblocage éventuel de succès et réinitialisation de la sélection de destination en mode aléatoire.
+   - **Défaite** : si les PV de la locomotive tombent à `0` (la sauvegarde en cours est supprimée).
+   - **Victoire (Campagne)** : destruction de **La Citadelle** et arrivée à la gare finale.
+
+---
+
+## 3. Modes de jeu
+
+### 3.1 Campagne
+- Objectif : traverser le réseau ferroviaire embranché jusqu'à la gare finale et vaincre **La Citadelle** (`leg.final and boss_defeated` — aucune condition de victoire ne dépend d'un numéro de trajet fixe).
+- Structure du réseau (`rail_network.gd`) : **8 secteurs** fermés chacun par un boss obligatoire (`CAMPAIGN_BOSSES := 8`), générés en **DAG déterministe** à partir de la seed selon **4 topologies paramétrables** (`TOPOLOGY_COUNTS`).
+  - Sur **1 000 seeds** : longueur minimale **`32`** trajets, maximale **`48`**, moyenne aléatoire **`44,29`** (courbe en cloche centrée sur 44–45).
+  - Aucune mécanique de raccourci, détour, voie express ou compteur d'étape artificielle.
+  - Répartition des risques (`RISK_POOLS_*`) garantissant **`0 / 1 000`** parcours entièrement *Prudent*.
+- **Référentiel de progression dédié (`campaign_progress.gd`)** : dissocie entièrement la puissance ennemie, la durée, la rampe *Difficile*, les récompenses de boss et les déblocages du simple nombre réel de trajets :
+  - Chaque nœud reçoit une **profondeur canonique monotone (`0..40`)** calculée selon son secteur et sa position locale.
+  - Tous les boss d'un même secteur ont exactement la même profondeur (`5, 10, 15, 20, 25, 30, 35, 40`), garantissant une variance de puissance nulle (`0`) entre branches courtes et longues.
+  - Les déblocages (wagons, armes, pouvoirs) utilisent `CampaignProgress.unlock_rank()` (`1 + depth`) et affichent des seuils par **secteur** en Campagne (aucun faux numéro de trajet exposé).
+  - Le numéro réel de trajet (`station_number`) est conservé exclusivement pour l'affichage informatif, l'historique, les bilans et les succès de trajets réels.
+- **3 niveaux de difficulté** :
+
+| Niveau | Capital de départ | PV ennemis | Dégâts ennemis | Fréquence d'apparition | Sévérité météo |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Facile** | `1 200 $` | `×0,85` | `×0,80` | `×0,90` | `×0,85` |
+| **Normal** | `600 $` | `×1,00` | `×1,00` | `×1,00` | `×1,00` |
+| **Difficile** | `400 $` | `×1,00 → ×1,10`* | `×1,00 → ×1,10`* | `×1,00 → ×1,05`* | `×1,00 → ×1,10`* |
+
+*\*En Difficile, la montée en puissance s'appuie sur la profondeur de progression `5 → 20` (`HARD_RAMP_START` / `HARD_RAMP_END`) en Campagne, et sur le nombre réel de trajets en Survie.*
+
+### 3.2 Survie
+- Mode **sans fin** à **difficulté unique fixe** (basée sur *Normal* : `600 $`, multiplicateurs `×1,00`) pour garantir l'équité compétitive.
+- La menace continue de croître au-delà du trajet `40` (`overflow = 1 + (n - 40) × 0,025`).
+- Avant le lancement uniquement, le joueur peut activer librement **12 handicaps facultatifs et cumulables** (verrouillés dès le départ de la partie) :
+
+| Handicap | Effet principal | Bonus de score |
+| :--- | :--- | :---: |
+| **Ennemis renforcés** | `+50 %` PV max pour tous les ennemis et boss | `+20 %` |
+| **Ennemis agressifs** | `+25 %` dégâts pour tous les ennemis et boss | `+20 %` |
+| **Inhibiteur** | Désactive entièrement les pouvoirs actifs (achat, équipement, usage) | `+25 %` |
+| **Inflation** | `+30 %` sur les prix d'achats, améliorations et réparations | `+20 %` |
+| **Récession** | `−25 %` sur les revenus de vente des ressources | `+25 %` |
+| **Production limitée** | `−25 %` sur la production de ressources (locomotive incluse) | `+25 %` |
+| **Sans protection** | Désactive le blindage (locomotive et wagons) | `+40 %` |
+| **Convoi réduit** | Plafond de `6` wagons au lieu de `8` | `+35 %` |
+| **Sans assistance** | Désactive les réparations en station (les upgrades de PV ne soignent pas) | `+50 %` |
+| **Au gré des rails** | Désactive la sélection manuelle des destinations (tirage aléatoire) | `+15 %` |
+| **Climat hostile** | Double la pondération des conditions climatiques défavorables | `+20 %` |
+| **Menace permanente** | `+30 %` sur la fréquence d'apparition des ennemis en trajet | `+30 %` |
+
+### 3.3 Score & classement unifié (`score_service.gd`, `leaderboard_dialog.gd`)
+- Formule de score (bonus additifs entre eux) :
+  - `Score de base = trajets terminés × 1 000`
+  - `Multiplicateur = 1 + somme des bonus des handicaps actifs` (de `×1,00` à `×4,25`)
+  - `Score final = arrondi(Score de base × Multiplicateur)`
+- **Classement local unifié** : regroupe les parties standards (`×1,00`) et avec handicaps (`> ×1,00`) dans un seul tableau, trié par score final décroissant, puis trajets terminés, puis multiplicateur, puis date.
+- La pastille de **multiplicateur** identifie immédiatement la présence ou non de handicaps.
+- Cliquer sur une ligne déplie une fiche détaillée : télémétrie complète (score de base, bonus, boss, éliminations, durée, seed, cause de défaite) et cartes illustrées des handicaps actifs.
+- Architecture prête pour une future synchronisation distante (`_queue_remote_sync`), sans joueurs simulés.
+
+---
+
+## 4. Convoi : locomotive et wagons
+
+Un nouveau convoi démarre avec la **locomotive**, **1 wagon de production** et **1 wagon de stockage**.  
+Capacité maximale du convoi : **`8` wagons** (`6` avec le handicap *Convoi réduit*).  
+Déblocage d'un emplacement de wagon supplémentaire : station `3 + (nb_wagons - 2) × 3` (stations 3, 6, 9, 12, 15, 18).  
+Prix d'achat du wagon suivant : `ceil(2 500 × 1,4^(nb_wagons - 2))` (modulé par le type de station et les handicaps).
+
+### 4.1 Locomotive
+- **PV initiaux** : `100 PV` (`SaveGame.LOCOMOTIVE_MAX_HP`), améliorables par paliers de `+25 PV` (standard).
+- **Blindage** : niveau 1 (`0 %`) à niveau 6 (`50 %` max).
+- **Capacités natives permanentes** (non améliorables, actives en Campagne et Survie tant que la locomotive est en vie) :
+  - Stockage natif : **`50` ressources**.
+  - Production native : **`0,5` ressource/s** en trajet (soumise à *Production limitée*).
+- **Armement** : tourelle de locomotive améliorable, réorganisable avec les autres rôles.
+- Sa destruction provoque immédiatement la fin de partie.
+
+### 4.2 Les 6 types de wagons (`wagon.gd`)
+
+| Type | PV initiaux | Blindage initial | Tourelles | Rôle principal (standard Campagne) | Coût upgrade rôle initial |
+| :--- | :---: | :---: | :---: | :--- | :---: |
+| **Production** | `100` | Niv. 1 (`0 %`) | `1` | `1,00 res/s` → `7,25 res/s` (rendements décroissants) | `150 $` |
+| **Stockage** | `100` | Niv. 1 (`0 %`) | `1` | `100` → `500` places (rendements décroissants) | `150 $` |
+| **Défense** | `200` | Niv. 3 (`20 %`) | `2` (`T1`, `T2`) | `+5` pts de blindage par upgrade (max `60 %`) | `150 $` |
+| **Réparation** | `100` | Niv. 1 (`0 %`) | `1` | Répare `1` cible à la fois après `3 s` sans impact (`1` à `5 PV/s` en Campagne) | `150 $` |
+| **Énergie** | `100` | Niv. 1 (`0 %`) | `1` | `+10 %` cadence des tourelles adjacentes (`+5 pts` par upgrade) | `150 $` |
+| **Raffinage** | `100` | Niv. 1 (`0 %`) | `1` | `+0,50` → `+3,60 $/res` (cumul dégressif `[100 %, 55 %, 30 %]`) | `300 $` |
+
+- Un wagon à `0 PV` est **détruit** : ses fonctions (production, stockage, tourelles, aura) sont suspendues jusqu'à sa réparation en station.
+- **Réorganisation du convoi** : depuis le panneau contextuel, les boutons `◄ Queue` et `Loco ►` déplacent le wagon vers l'arrière ou l'avant du convoi (crucial pour positionner le wagon *Énergie* à côté des tourelles).
+- **Coût de réparation** : `2 $` par PV manquant (`Wagon.REPAIR_COST_PER_HP`).
+
+---
+
+## 5. Économie, stockage & protection anti-softlock
+
+- **Prix de base de vente** : `5 $ / ressource` (`Rules.BASE_SALE`), majoré par les wagons de *Raffinage*, le type de station et le multiplicateur du trajet (et réduit par *Récession*).
+- **Conservation intégrale des ressources** : la quantité de ressources possédées est découplée de la capacité maximale. Détruire un wagon de stockage retire sa capacité mais **ne détruit jamais les ressources déjà collectées**.
+- **Gestion du dépassement (`ressources ≥ capacité max`)** :
+  - L'accumulation de nouvelles ressources est suspendue (sans file d'attente rétroactive).
+  - La jauge du HUD reste bornée à `100 %` et passe en teinte orangée/cuivrée avec une tooltip explicative.
+  - La production reprend automatiquement dès que la capacité redevient suffisante (vente, réparation, achat ou amélioration de stockage).
+- **Vente toujours disponible en station**, même si tous les wagons économiques sont détruits.
+- **Estimations dans le menu Itinéraire** : calculent la production réellement stockable en intégrant la locomotive native, les wagons fonctionnels, les ressources déjà possédées, les modificateurs de trajet, **la durée active hors arrêt de panne (`duration / Rules.BREAKDOWN`)** et les handicaps.
+- **Raffinage cumulé** : les wagons de raffinage fonctionnels sont triés du plus puissant au plus faible puis pondérés par **`[100 %, 55 %, 30 %]`** (`UpgradeConfig.REFINING_STACK_WEIGHTS`), avant application des multiplicateurs de gare commerciale et de risque.
+
+---
+
+## 6. Armement & balistique (`turret_stats.gd`, `projectile.gd`)
+
+Les 6 tourelles installables sur les emplacements de wagons (et améliorables indépendamment en **dégâts**, **cadence** et **portée**) :
+
+| Arme | Prix | Station min. | Dégâts base | Intervalle base | Portée base | Effets spéciaux |
+| :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+| **Mitrailleuse** | `500 $` | `1` | `10` | `0,90 s` | `300 px` | `−20 %` dégâts contre drones blindés (`type 1`) |
+| **Canon lourd** | `1 400 $` | `5` | `48` | `2,20 s` | `380 px` | **`+50 %` dégâts contre les boss** |
+| **Missiles** | `2 200 $` | `10` | `34` | `2,00 s` | `420 px` | Dégâts de zone (`95 px`, `60 %` des dégâts, jusqu'à 20 cibles) |
+| **Laser** | `2 800 $` | `15` | `16` | `0,80 s` | `350 px` | Projectile ultra-rapide (`1 400 px/s`), **perce-blindage (`×1,5` vs drones blindés `type 1`, ignore l'aura protectrice `type 6`)** |
+| **Tesla** | `3 500 $` | `20` | `18` | `1,40 s` | `220 px` | Arcs électriques chaînés (`150 px`, `60 %` dégâts, 3 cibles secondaires) |
+| **Antiaérien** | `1 800 $` | `8` | `8` | `0,45 s` | `400 px` | **`×2,0` contre drones rapides/kamikazes (`types 3, 5`)**, `×0,55` contre boss |
+
+Améliorations par arme :
+- **Dégâts** : base `150 $`, `+5` par niveau standard.
+- **Cadence** : base `200 $`, `+0,25` par niveau standard (intervalle plancher absolu : **`0,20 s`**, soit `5,0 tirs/s`).
+- **Portée** : base `100 $`, `+50 px` par niveau standard.
+
+### 6.1 Ciblage prioritaire (`main.gd`, `turret.gd`, `target_reticle.gd`)
+Commande fondamentale disponible dès le départ dans tous les modes, toutes les difficultés et même avec le handicap *Inhibiteur* (aucun coût, aucune recharge, aucun bonus de statistique) :
+- **Verrouillage / bascule** : cliquer ou toucher un ennemi ciblable le désigne comme cible prioritaire unique pour toutes les tourelles capables de l'atteindre ; cliquer un autre ennemi transfère immédiatement la priorité ; recliquer sur la cible active annule le verrouillage.
+- **Comportement des tourelles** : chaque tourelle à portée et compatible privilégie immédiatement la cible prioritaire sans réinitialiser sa cadence ni rediriger les projectiles déjà tirés ; les autres tourelles (ou lorsque la cible sort temporairement de portée) continuent d'attaquer automatiquement selon leur logique habituelle, puis reprennent la cible prioritaire dès son retour à portée.
+- **Retour visuel & sonore** : réticule rouge creux adaptatif (animé au verrouillage puis en continu, indépendant de `Engine.time_scale`, lisible de nuit et par mauvais temps sans masquer les barres de vie ni les projectiles) accompagné d'un effet sonore court (`target_lock.wav`).
+- **Priorité d'ergonomie** : les éléments d'interface, le ciblage des pouvoirs actifs et les convois de passage restent prioritaires sur le ciblage d'ennemi ; réinitialisation automatique à la mort/disparition de la cible, en fin de trajet, en nouvelle partie et au chargement d'une sauvegarde.
+
+---
+
+## 7. Progression des améliorations (`upgrade_config.gd`)
+
+Chaque wagon et la locomotive disposent de **compteurs indépendants** pour chaque caractéristique, affichés sous forme de **cases colorées (pips)** directement dans les boutons du panneau contextuel.
+
+### 7.1 Plafonds en mode Campagne
+| Caractéristique | Nombre max d'achats | Note |
+| :--- | :---: | :--- |
+| Fonction principale d'un wagon | `10` | Niveau général max `11` |
+| PV maximum d'un wagon | `10` | `+25 PV` par achat |
+| Blindage d'un wagon standard | `5` | Plafond absolu **`50 %`** |
+| Blindage d'un wagon de défense | `3` | Démarre à `20 %`, plafond absolu **`60 %`** |
+| PV maximum de la locomotive | `15` | `+25 PV` par achat |
+| Blindage de la locomotive | `5` | Plafond absolu **`50 %`** |
+| Tourelle (dégâts / cadence / portée) | `10` chacun | Cadence plafonnée aussi par `MIN_FIRE_INTERVAL = 0,20 s` |
+
+### 7.2 Courbes à rendements décroissants (Campagne) & paliers de maîtrise (Survie)
+**Campagne (`u = 1..10`)** :
+- **Production (`PROD_CAMPAIGN_STEPS`)** : `+1,0` (`u=1..2`), `+0,75` (`u=3..5`), `+0,50` (`u=6..8`), `+0,25` (`u=9..10`) → **`7,25 res/s` max** sur 1 wagon.
+- **Stockage (`STORAGE_CAMPAIGN_STEPS`)** : `+50` (`u=1..3`), `+40` (`u=4..7`), `+30` (`u=8..10`) → **`500` places max** sur 1 wagon.
+- **Raffinage (`REFINING_CAMPAIGN_STEPS`)** : base `+0,50 $/res`, puis `+0,50` (`u=1..2`), `+0,35` (`u=3..5`), `+0,25` (`u=6..8`), `+0,15` (`u=9..10`) → **`+3,60 $/res` max** sur 1 wagon (aucun palier mort).
+
+**Survie (`u > 10`)** : au-delà du palier **Standard** (doré), les caractéristiques continues passent automatiquement aux paliers **Maîtrise I** (bleu), **Maîtrise II** (violet), **Maîtrise III** (cuivre/rouge), **Maîtrise IV+** (émeraude, cyan, or rose), avec rendements décroissants et croissance de coût adoucie :
+
+| Caractéristique | Standard (Campagne) | Maîtrise I | Maîtrise II | Maîtrise III+ |
+| :--- | :---: | :---: | :---: | :---: |
+| Multiplicateur de coût | `×1,40` | `×1,25` | `×1,18` | `×1,12` |
+| Production (`/s`) | `1,00 → 7,25` (dégressif) | `+0,45` | `+0,35` | `+0,25` |
+| Stockage | `100 → 500` (dégressif) | `+30` | `+25` | `+20` |
+| PV max | `+25` | `+20` | `+15` | `+12` |
+| Dégâts tourelle | `+5` | `+4` | `+3` | `+2` |
+| Cadence tourelle | `+0,25` | `+0,18` | `+0,12` | `+0,08` |
+| Portée tourelle | `+50 px` | `+30 px` | `+20 px` | `+15 px` |
+| Réparation (`/s`) | `+0,4` | `+0,28` | `+0,20` | `+0,14` |
+| Énergie (`%`) | `+10` (base) / `+5` | `+3,5` | `+2,5` | `+1,5` |
+| Raffinage (`$/res`) | `+0,50 → +3,60` (dégressif) | `+0,15` | `+0,10` | `+0,08` |
+
+- **Plafond absolu du blindage** : même en Survie, le blindage reste limité à `50 %` (wagons standards / locomotive) et `60 %` (wagon de défense).
+- **Cumul multiplicatif** : les réductions permanentes et temporaires (ex. *Fortification*) se multiplient (`(1 - permanent) × (1 - temporaire)`), évitant toute invulnérabilité à `100 %`.
+- **Plafond anti-dépassement des coûts** : `50 000 000 $`.
+
+---
+
+## 8. Système de pouvoirs actifs (`active_power.gd`, `power_manager.gd`)
+
+- Le joueur débute avec **Surcharge** débloquée et équipée. Les autres pouvoirs s'achètent définitivement en station contre des pièces.
+- **4 emplacements équipés maximum**, modifiables uniquement en station directement depuis les icônes circulaires du HUD inférieur (`+` sur les emplacements vides + bouton engrenage de gestion générale) via un panneau contextuel sous les rails.
+- **Temps de simulation** : durées et recharges suivent exactement la vitesse du jeu (`×1`, `×2`, `×4`) et se figent en pause ou en station.
+- **Ciblage** : pour les pouvoirs ciblés, les cibles valides sont mises en surbrillance ; clic sur l'icône, `Échap` ou bouton d'annulation quittent le ciblage sans consommer la recharge.
+- **Tooltips** : accessibles au survol sur PC et par appui prolongé sur mobile (sans déclencher le pouvoir).
+- **5 états visuels** : Disponible, Sélectionné (bordure dorée pulsante), Actif (contour animé + jauge de durée), En recharge (voile radial sombre + décompte), Verrouillé (désaturé + cadenas).
+
+| Pouvoir | Ciblage | Effet | Durée | Recharge | Prix | Station min. |
+| :--- | :---: | :--- | :---: | :---: | :---: | :---: |
+| **Surcharge** | Global | Cadence de tir `×1,75` sur tout le convoi offensif | `8 s` | `32 s` | Départ | `1` |
+| **Fortification** | Ciblé | Dégâts subis `−75 %` sur la cible (cumul multiplicatif) | `10 s` | `45 s` | `900 $` | `1` |
+| **Production intensive** | Global | Production `+50 %` sur tous les wagons de production | `15 s` | `60 s` | `1 200 $` | `2` |
+| **Réparation d'urgence** | Ciblé | Restaure immédiatement `+25 %` des PV max (cible vivante endommagée) | Instantané | `60 s` | `1 600 $` | `4` |
+| **Suractivation** | Ciblé | Double la fonction principale de la cible (production, tir, réparation ou énergie) | `12 s` | `40 s` | `2 100 $` | `6` |
+| **Impulsion électromagnétique** | Global | Immobilise les ennemis présents et suspend leurs attaques (sans dégâts) | `3 s` | `50 s` | `2 600 $` | `8` |
+
+---
+
+## 9. Réseau ferroviaire, biomes, météo & aléas
+
+### 9.1 Planification et départ
+- Le bouton **Itinéraire** (en bas à gauche) permet de consulter le réseau, comparer les cartes de destination et choisir manuellement un chemin (ou cliquer sur *Laisser le hasard décider*).
+- À chaque arrivée en station, aucune destination n'est présélectionnée : cliquer directement sur **Repartir** effectue un tirage équiprobable parmi les sorties accessibles (sans jamais contourner les contraintes du réseau).
+- Un bandeau cliquable au-dessus de **Repartir** affiche en permanence `Destination aléatoire` ou `<Pays> · <Type de gare>`.
+
+### 9.2 Les 7 biomes & pays
+| Clé interne | Pays affiché | Climat dominant |
+| :--- | :--- | :--- |
+| `Vallée centrale` | États-Unis | Tempête de sable (`sandstorm`) |
+| `Col du Nord` | Canada | Blizzard (`snowstorm`) |
+| `Plaine du Sud` | Japon | Pluie (`rain`) |
+| `Forêt tropicale` | Brésil | Orage (`thunderstorm`) |
+| `Côte maritime` | Portugal | Pluie (`rain`) |
+| `Terres volcaniques` | Islande | Blizzard (`snowstorm`) |
+| `Zone industrielle` | Allemagne | Orage (`thunderstorm`) |
+
+### 9.3 Types de gares & modificateurs
+- **Standard** : aucun modificateur particulier.
+- **Commerciale** : prix de vente `×1,20`.
+- **Industrielle** : achat de wagons `×0,80`.
+- **Militaire** : défense / armement `×0,80`.
+- **Maintenance** : réparations `×0,50`.
+- **Isolée** : coûts globaux `×1,25`, production `×1,18`.
+
+### 9.4 Risques, météo & événements aléatoires
+- **3 niveaux de risque** :
+  - *Prudent* : menace `×0,88`, production `×0,84`, vente `×0,90`, probabilité d'aléa `10 %`.
+  - *Régulier* : menace `×1,00`, production `×1,00`, vente `×1,00`, probabilité d'aléa `29 %`.
+  - *Périlleux* : menace `×1,32`, production `×1,23`, vente `×1,16`, probabilité d'aléa `54 %`.
+- **Durées des trajets** : `60 s` (trajets 1–10), `90 s` (11–20), `120 s` (21–30), `150 s` (31–39), `180 s` (trajet final 40).
+- **Météos** : `rain` (pluie, perte base `15 %`), `snowstorm` (blizzard, durée `×1,25`, perte base `30 %`), `sandstorm` (tempête de sable, perte base `40 %`), `thunderstorm` (orage).
+- **8 événements de trajet** (`EVENT_ODDS := 0,45`) : `salvage` (convoi de récupération), `tunnel`, `ambush` (double vague), `breakdown` (panne : durée `×1,2`, **production suspendue pendant tout l'arrêt**, reprise sans rattrapage), `rich`, `peace` (aucun drone), `merchant` (marchand itinérant), `static`.
+
+---
+
+## 10. Ennemis & boss (`balance.gd`, `drone.gd`, `main.gd`)
+
+### 10.1 Drones & vagues
+- PV de base : `42 + min(n - 1, 4) × 6 + max(n - 5, 0) × 5,2` (+`20 %` progressifs entre profondeurs `20` et `40`) — départ plus soutenu, fin de campagne équivalente.
+- Dégâts de base : `5 + (n - 1) × 0,5` (+`20 %` progressifs entre profondeurs `25` et `40`).
+- Taille de vague : de `1` jusqu'à `6` drones (`+1` aux seuils `24`, `32` et `40`).
+- Intervalle d'apparition : de **`9,0 s`** décroissant (`÷ (1 + (n-1) × 0,068)`) jusqu'à **`3,5 s`** minimum (divisé par le facteur de menace et *Menace permanente*).
+- **Limite simultanée** : `ENEMY_LIMIT := 36` (cap d'apparition normal à `35`).
+- **Maintien des vagues pendant les boss** : les drones continuent d'apparaître avant, pendant et après les combats de boss (sauf événement `peace`).
+- **8 archétypes** (`DRONES` spritesheet) : standard (`0`), blindé (`1` — `×1,65` PV, `−20 %` dégâts mitrailleuse), lourd longue portée (`2` — `×1,25` PV, `×1,7` dégâts), puis 5 variantes **élite** débloquées dès le trajet `12` (rapide `3`, kamikaze au contact `5`, etc.).
+
+### 10.2 Boss
+- **Multiplicateur de PV global** : `BOSS_HP_MULT := 2.2` (centralisé dans `balance.gd`).
+- **Formule PV boss** (difficulté *Normal*, menace `1,0`) :
+  - `(450 + n × 65) × 2,2 × (2,8 × 1,5 si Citadelle, sinon 1,3 si n ≥ 25)`.
+  - Exemples : trajet 6 = **`1 848 PV`**, trajet 12 = **`2 706 PV`**, trajet 24 = **`4 422 PV`**, trajet 30 = **`6 864 PV`**, Citadelle (40) = **`28 182 PV`**.
+- **Apparition avancée** :
+  - Boss standards : lorsque le temps restant atteint `max(42 s, 65 % de la durée du trajet)` (`18 s` sur un trajet de `60 s`, `31,5 s` sur `90 s`, `42 s` sur `120 s`, `52,5 s` sur `150 s`).
+  - La Citadelle (`180 s`) : `FINAL_LEAD := 95 s` restants (apparition à **`85 s`**).
+- **Récompense** : `500 $ + 100 $ × palier`.
+- **Rotation des 8 boss** :
+
+| ID | Nom | Spécificité mécanique |
+| :---: | :--- | :--- |
+| `0` | **Le Colosse** | Blindé lourd à cadence lente (`3,5 s`) |
+| `1` | **La Ruche** | Invoque 2 drones (`type 0` et `type 1`) toutes les `9 s` |
+| `2` | **Le Foudroyeur** | Attaques électriques spéciales sur le convoi |
+| `3` | **Le Dévastateur** | Boss offensif rapide (`2,8 s`) |
+| `4` | **Le Titan** | **Phase 2** sous `50 % PV` : cadence accélérée à `1,4 s` |
+| `6` | **Le Bastion** | Cycle de `7 s` : **bouclier `−50 %` dégâts** actif pendant `2,5 s` |
+| `7` | **Le Traqueur** | Verrouille le wagon le plus endommagé (`2,0 s` de visée), tir de précision `×2,0` |
+| `5` | **La Citadelle** *(Final)* | **3 phases** (seuils `70 %` / `35 %`) : *I Hangar* (modules détruisibles + renforts), *II Bobine* (arcs Tesla enrayant les tourelles), *III Noyau* (salves lourdes `×3,0`) |
+
+---
+
+## 11. Interface, UX & contrôles
+
+- **HUD supérieur** : jauge de ressources (`ressources / capacité`, état de dépassement cuivré + tooltip), progression du trajet / temps restant / pays & météo, argent (`$`), indicateur score & multiplicateur en Survie.
+- **HUD inférieur** :
+  - Bouton **Itinéraire**.
+  - Barre des **4 pouvoirs circulaires** (en trajet : activation/ciblage/recharges ; en station : `+` et bouton engrenage pour configurer les pouvoirs).
+  - Résumé locomotive (PV, blindage, nombre de wagons).
+  - **Sélecteur de vitesse ferroviaire** (`speed_selector.gd`) : cadran mécanique à aiguille animée et boutons directs **`×1`**, **`×2`**, **`×4`**.
+  - Rappel cliquable de prochaine destination + bouton **Repartir**.
+- **Panneaux contextuels non modaux** (wagons/locomotive via `convoy_drawer.gd`, pouvoirs via `power_drawer.gd`) :
+  - Positionnés dans la bande sous les rails, fermeture par clic extérieur, clic sur la cible active, bouton `×` ou `Échap`.
+  - Animations courtes (`100–180 ms`) indépendantes de `Engine.time_scale`.
+  - Un seul panneau contextuel ouvert à la fois.
+- **Écran de fin de partie** (`game_over.gd`) : onglets **Bilan** (3 KPI + cartes 2 colonnes), **Tourelles** (tableau dégâts/éliminations), **Itinéraire** (historique avec pastilles `BOSS`), plus actions directes en Survie (*Recommencer*, *Configurer*, *Classement*).
+- **Fenêtres et menus** : style unifié via `rail_ui.gd` (fond bleu pétrole, bordures laiton/dorées, boutons tactiles confortables).
+
+---
+
+## 12. Succès (`achievements.json`)
+
+**57 succès** répartis dans le *Carnet du conducteur* (avec notifications en jeu et badges illustrés), dont **1 succès secret** (*Sur le fil* — arriver avec moins de `5 %` des PV de la locomotive) :
+- **Trajets** : `1`, `5`, `10`, `25`, `50`, `100` trajets.
+- **Combat** : `10`, `100`, `500`, `1 000`, `5 000` éliminations ; trajets sans dégâts (`1`, `5` consécutifs) ; 5 boss nommés.
+- **Exploration & météo** : États-Unis, Japon, Canada (`1` et `10` trajets), 4 intempéries + cumul, station `50`, *Difficile* station `20`.
+- **Économie & convoi** : production (`100`, `1 000`, `10 000`), ventes (`1 000 $`, `10 000 $`, `1 000 000 $`), wagons (`3`, `6`, `8`), tourelles (`3`, `5`, `10`), 6 types de wagons.
+- **Itinéraire** : *Au gré des rails* (terminer une Campagne sans jamais sélectionner manuellement une destination).
+- **Survie** : *À l'ancienne* (`Inhibiteur`), *À découvert* (`Sans protection`), *Petit mais costaud* (`Convoi réduit`), *L'enfer sur rails* (`≥ 5` handicaps), *Contre toute attente* (`12` handicaps), *Toujours plus loin* (`50` trajets).
+- **Progression** : *À son plein potentiel*, *Forteresse roulante*, *Convoi d'élite*, *Au-delà des limites* (1er palier de maîtrise en Survie), *Perfectionniste*.
+
+---
+
+## 13. Direction artistique, ambiance & audio
+
+- **Style** : illustration picturale gouache / sérigraphie industrielle ferroviaire (bleu pétrole `#0b1d22` / `#10252a`, laiton/or `#c99853` / `#ffbd57`, papier crème `#fff0d1`).
+- **Parallaxe multi-couches indépendantes** (`biome_art.gd`) : 4 couches par biome (`far_horizon`, `midground`, `foreground`, `terrain`) avec mipmaps, vitesses `SPEEDS := [0.037, 0.105, 0.245, 0.68, 1.0]`.
+  - État actuel : **7 biomes complets (`28 / 28` couches indépendantes haute résolution avec mipmaps)** — `texas`, `siberia`, `japan`, `tropical`, `volcanic`, `coast` *(phare asymétrique)* et `industrial`.
+- **Atmosphère & effets** : cycle jour/nuit (`day_night.gd`), nuages, soleil/lune/étoiles, intempéries (`weather_fx.gd`), fumée/flammes dynamiques sous `50 %` / `25 %` PV, flashs de tirs, arcs Tesla, secousses désactivables (`combat_fx.gd`), effets visuels distincts des pouvoirs (`power_fx.gd`).
+- **Audio** (`audio_manager.gd`, `audio_settings.gd`, `MusicManager`) : musiques dynamiques par région / menu / boss, bruitages de combat, d'activation/recharge de pouvoirs, de changement de vitesse, de cloche de départ et d'achats, avec réglages de volume persistants.
+
+---
+
+## 14. Architecture technique & sauvegardes
+
+### Principaux scripts
+- `main.gd` : orchestration principale du jeu, simulation des trajets, combats, boss et stations.
+- `balance.gd` : constantes d'équilibrage, courbes d'ennemis/boss, signature de référence.
+- `rail_network.gd` / `campaign_progress.gd` / `route_map.gd` : génération DAG paramétrable, référentiel de progression de campagne découplé du nombre de trajets et interface d'itinéraire en courbes de Bézier.
+- `wagon.gd` / `turret_stats.gd` / `upgrade_config.gd` : modèle de données du convoi, armement et paliers de progression.
+- `active_power.gd` / `power_manager.gd` / `power_bar.gd` / `power_drawer.gd` / `power_fx.gd` : système modulaire de pouvoirs actifs.
+- `survival_handicap.gd` / `survival_config.gd` / `survival_menu.gd` : mode Survie et handicaps.
+- `score_service.gd` / `leaderboard_dialog.gd` : scores locaux et classement unifié dépliable.
+- `convoy_drawer.gd` / `speed_selector.gd` / `game_over.gd` / `rail_ui.gd` / `menu.gd` : interfaces et direction artistique UI.
+- `biome_art.gd` / `day_night.gd` / `weather_fx.gd` / `combat_fx.gd` / `target_reticle.gd` : rendu environnemental, effets visuels et réticule de ciblage prioritaire.
+- `save_game.gd` / `achievements.gd` : persistance et succès.
+
+### Organisation des médias (`assets/`)
+- `assets/audio/` : musiques et bruitages.
+- `assets/biomes/` : couches de parallaxe haute résolution par biome et planches de référence.
+- `assets/environment/` : gares et voies.
+- `assets/sprites/` : locomotive, wagons, drones, boss et tourelles.
+- `assets/ui/` : icônes d'interface, pouvoirs, handicaps, badges de succès et cadran de vitesse.
+- `assets/previews/` : captures de contrôle (ignorées par le jeu, non référencées).
+
+### Persistance
+- `user://savegame.json` : partie en cours (convoi, compteurs d'améliorations indépendants, ressources conservées sans écrêtage, pouvoirs débloqués/équipés/recharges, destination sélectionnée ou aléatoire, handicaps verrouillés en Survie, éligibilité au succès *Au gré des rails*, migrations automatiques depuis d'anciennes sauvegardes).
+- `user://survival_boards_v2.json` : résultats locaux du mode Survie (fusionnés dynamiquement dans le classement unifié).
+
+## 15. Les rencontres en gare
+
+Chaque gare accueille un personnage au premier plan, à côté de la pancarte. Sa silhouette conserve des proportions fixes. Au survol, une lumière chaude invite à lui parler. Un clic ou une pression tactile affiche un conseil au-dessus du personnage. Le joueur peut repartir ou utiliser les services à tout moment.
+
+| Gare | Personnage |
+| --- | --- |
+| Standard | Chef de gare |
+| Commerciale | Marchande |
+| Industrielle | Contremaître |
+| Militaire | Garde |
+| Maintenance | Mécanicienne |
+| Isolée | Voyageur |
+
+Les 56 conseils commencent par les bases du convoi. La suite tient compte du mode de jeu et des handicaps actifs. Les personnages partagent le même historique, conservé dans « user://station_tips.cfg » entre les parties. Un nouveau cycle commence une fois tous les conseils accessibles consultés.
+
+Les 50 répliques spontanées évoquent le métier du personnage, le pays ou la vie sur les rails. La première peut apparaître après 24 à 41 secondes de calme. Les suivantes sont espacées de 45 à 83 secondes après lecture. La bulle adapte sa taille au texte et reste visible de 4 à 14 secondes. Les panneaux et la pause interrompent les bulles et suspendent les interventions. Le départ met fin à la rencontre.
+
+### Ajouter du contenu
+
+Dans « station_dialogue.tres », attribuer à chaque réplique un identifiant unique et stable et fournir les deux textes dans l’ordre français, anglais. Les groupes de métier, les groupes « place0 » à « place6 » et « common » alimentent les conversations spontanées. Pour ajouter un personnage, associer sa case dans « assets/sprites/station_crew.png » à son rôle dans « crew » et vérifier le découpage de la planche dans « station_crew.gd ». Contrôler les deux langues, le survol, le toucher et la fermeture des bulles à l’ouverture des services.

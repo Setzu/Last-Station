@@ -1,0 +1,516 @@
+[
+  {
+    "id": "trip1",
+    "name": "First Departure",
+    "desc": "Complete a trip.",
+    "key": "trips",
+    "target": 1,
+    "tier": 0,
+    "secret": false
+  },
+  {
+    "id": "trip5",
+    "name": "On Track",
+    "desc": "Complete 5 trips.",
+    "key": "trips",
+    "target": 5,
+    "tier": 0,
+    "secret": false
+  },
+  {
+    "id": "trip10",
+    "name": "Globetrotter",
+    "desc": "Complete 10 trips.",
+    "key": "trips",
+    "target": 10,
+    "tier": 1,
+    "secret": false
+  },
+  {
+    "id": "trip25",
+    "name": "Long Haul",
+    "desc": "Complete 25 trips.",
+    "key": "trips",
+    "target": 25,
+    "tier": 1,
+    "secret": false
+  },
+  {
+    "id": "trip50",
+    "name": "World's End",
+    "desc": "Complete 50 trips.",
+    "key": "trips",
+    "target": 50,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "trip100",
+    "name": "Hell Train",
+    "desc": "Complete 100 trips.",
+    "key": "trips",
+    "target": 100,
+    "tier": 3,
+    "secret": false
+  },
+  {
+    "id": "kill10",
+    "name": "First Blood",
+    "desc": "Destroy 10 enemies.",
+    "key": "kills",
+    "target": 10,
+    "tier": 0,
+    "secret": false
+  },
+  {
+    "id": "kill100",
+    "name": "Scrapper",
+    "desc": "Destroy 100 enemies.",
+    "key": "kills",
+    "target": 100,
+    "tier": 0,
+    "secret": false
+  },
+  {
+    "id": "kill500",
+    "name": "Drone Hunter",
+    "desc": "Destroy 500 enemies.",
+    "key": "kills",
+    "target": 500,
+    "tier": 1,
+    "secret": false
+  },
+  {
+    "id": "kill1000",
+    "name": "Clear Skies",
+    "desc": "Destroy 1,000 enemies.",
+    "key": "kills",
+    "target": 1000,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "kill5000",
+    "name": "Mechanical Scourge",
+    "desc": "Destroy 5,000 enemies.",
+    "key": "kills",
+    "target": 5000,
+    "tier": 3,
+    "secret": false
+  },
+  {
+    "id": "texas1",
+    "name": "Go West I",
+    "desc": "Complete a trip in the United States.",
+    "key": "texas",
+    "target": 1,
+    "tier": 0,
+    "secret": false
+  },
+  {
+    "id": "texas10",
+    "name": "Go West",
+    "desc": "Complete 10 trips in the United States.",
+    "key": "texas",
+    "target": 10,
+    "tier": 1,
+    "secret": false
+  },
+  {
+    "id": "japan1",
+    "name": "Under the Cherry Blossoms I",
+    "desc": "Complete a trip in Japan.",
+    "key": "japan",
+    "target": 1,
+    "tier": 0,
+    "secret": false
+  },
+  {
+    "id": "japan10",
+    "name": "Under the Cherry Blossoms",
+    "desc": "Complete 10 trips in Japan.",
+    "key": "japan",
+    "target": 10,
+    "tier": 1,
+    "secret": false
+  },
+  {
+    "id": "siberia1",
+    "name": "Across Canada I",
+    "desc": "Complete a trip in Canada.",
+    "key": "siberia",
+    "target": 1,
+    "tier": 0,
+    "secret": false
+  },
+  {
+    "id": "siberia10",
+    "name": "Across Canada",
+    "desc": "Complete 10 trips in Canada.",
+    "key": "siberia",
+    "target": 10,
+    "tier": 1,
+    "secret": false
+  },
+  {
+    "id": "rain",
+    "name": "In the Rain",
+    "desc": "Survive this weather event.",
+    "key": "rain",
+    "target": 1,
+    "tier": 1,
+    "secret": false
+  },
+  {
+    "id": "sandstorm",
+    "name": "Into the Sand",
+    "desc": "Survive this weather event.",
+    "key": "sandstorm",
+    "target": 1,
+    "tier": 1,
+    "secret": false
+  },
+  {
+    "id": "snowstorm",
+    "name": "Into the Blizzard",
+    "desc": "Survive this weather event.",
+    "key": "snowstorm",
+    "target": 1,
+    "tier": 1,
+    "secret": false
+  },
+  {
+    "id": "thunderstorm",
+    "name": "Lightning Rod",
+    "desc": "Survive this weather event.",
+    "key": "thunderstorm",
+    "target": 1,
+    "tier": 1,
+    "secret": false
+  },
+  {
+    "id": "weatherall",
+    "name": "Against the Elements",
+    "desc": "Survive all four weather events.",
+    "key": "weatherall",
+    "target": 4,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "prod100",
+    "name": "Producer",
+    "desc": "Produce 100 resources.",
+    "key": "produced",
+    "target": 100,
+    "tier": 0,
+    "secret": false
+  },
+  {
+    "id": "prod1000",
+    "name": "Industrialist",
+    "desc": "Produce 1,000 resources.",
+    "key": "produced",
+    "target": 1000,
+    "tier": 1,
+    "secret": false
+  },
+  {
+    "id": "prod10000",
+    "name": "Tycoon",
+    "desc": "Produce 10,000 resources.",
+    "key": "produced",
+    "target": 10000,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "cash1000",
+    "name": "Entrepreneur",
+    "desc": "Earn $1,000 from sales.",
+    "key": "sales",
+    "target": 1000,
+    "tier": 0,
+    "secret": false
+  },
+  {
+    "id": "cash10000",
+    "name": "Railroad Fortune",
+    "desc": "Earn $10,000 from sales.",
+    "key": "sales",
+    "target": 10000,
+    "tier": 1,
+    "secret": false
+  },
+  {
+    "id": "cash1000000",
+    "name": "Millionaire",
+    "desc": "Earn $1,000,000 from sales.",
+    "key": "sales",
+    "target": 1000000,
+    "tier": 3,
+    "secret": false
+  },
+  {
+    "id": "wag3",
+    "name": "Convoy",
+    "desc": "Own 3 cars.",
+    "key": "wagons",
+    "target": 3,
+    "tier": 0,
+    "secret": false
+  },
+  {
+    "id": "wag6",
+    "name": "Freight Train",
+    "desc": "Own 6 cars.",
+    "key": "wagons",
+    "target": 6,
+    "tier": 1,
+    "secret": false
+  },
+  {
+    "id": "wag10",
+    "name": "Rail Giant",
+    "desc": "Own 8 cars.",
+    "key": "wagons",
+    "target": 8,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "tur3",
+    "name": "Escort",
+    "desc": "Own 3 turrets.",
+    "key": "turrets",
+    "target": 3,
+    "tier": 0,
+    "secret": false
+  },
+  {
+    "id": "tur5",
+    "name": "Mobile Battery",
+    "desc": "Own 5 turrets.",
+    "key": "turrets",
+    "target": 5,
+    "tier": 1,
+    "secret": false
+  },
+  {
+    "id": "tur10",
+    "name": "Rolling Fortress",
+    "desc": "Own 10 turrets.",
+    "key": "turrets",
+    "target": 10,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "clean1",
+    "name": "Without a Scratch",
+    "desc": "Complete a trip without taking damage.",
+    "key": "clean",
+    "target": 1,
+    "tier": 0,
+    "secret": false
+  },
+  {
+    "id": "clean5",
+    "name": "Untouchable",
+    "desc": "Complete 5 consecutive trips without taking damage.",
+    "key": "clean",
+    "target": 5,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "edge",
+    "name": "Hanging by a Thread",
+    "desc": "Arrive with less than 5% locomotive HP.",
+    "key": "edge",
+    "target": 1,
+    "tier": 2,
+    "secret": true
+  },
+  {
+    "id": "hard",
+    "name": "Tempered Steel",
+    "desc": "Reach station 20 on Hard.",
+    "key": "hard",
+    "target": 20,
+    "tier": 3,
+    "secret": false
+  },
+  {
+    "id": "station50",
+    "name": "The Horizon",
+    "desc": "Reach station 50.",
+    "key": "station",
+    "target": 50,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "types",
+    "name": "Collector",
+    "desc": "Own all six car types.",
+    "key": "types",
+    "target": 6,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "boss_0",
+    "name": "The Colossus",
+    "desc": "Defeat the Colossus.",
+    "key": "boss_0",
+    "target": 1,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "boss_1",
+    "name": "The Hive",
+    "desc": "Defeat the Hive.",
+    "key": "boss_1",
+    "target": 1,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "boss_2",
+    "name": "The Thunderer",
+    "desc": "Defeat the Thunderer.",
+    "key": "boss_2",
+    "target": 1,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "boss_3",
+    "name": "The Devastator",
+    "desc": "Defeat the Devastator.",
+    "key": "boss_3",
+    "target": 1,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "boss_4",
+    "name": "The Titan",
+    "desc": "Defeat the Titan.",
+    "key": "boss_4",
+    "target": 1,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "random_rails",
+    "name": "Ride the Rails",
+    "desc": "Complete a campaign without ever choosing a destination manually.",
+    "key": "random_rails",
+    "target": 1,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "surv_old_school",
+    "name": "Old School",
+    "desc": "Complete 20 Survival trips with Inhibitor active.",
+    "key": "surv_inhibitor_trips",
+    "target": 20,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "surv_exposed",
+    "name": "Exposed",
+    "desc": "Complete 20 Survival trips with Unprotected active.",
+    "key": "surv_no_armor_trips",
+    "target": 20,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "surv_small_convoy",
+    "name": "Small but Mighty",
+    "desc": "Complete 30 Survival trips with Short Train active.",
+    "key": "surv_reduced_trips",
+    "target": 30,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "surv_hell_rails",
+    "name": "Hell on Rails",
+    "desc": "Complete 20 Survival trips with at least 5 handicaps.",
+    "key": "surv_five_trips",
+    "target": 20,
+    "tier": 3,
+    "secret": false
+  },
+  {
+    "id": "surv_against_odds",
+    "name": "Against All Odds",
+    "desc": "Complete 10 Survival trips with all 12 handicaps active.",
+    "key": "surv_all_trips",
+    "target": 10,
+    "tier": 3,
+    "secret": false
+  },
+  {
+    "id": "surv_far_horizon",
+    "name": "Ever Onward",
+    "desc": "Complete 50 Survival trips with or without handicaps.",
+    "key": "surv_any_trips",
+    "target": 50,
+    "tier": 3,
+    "secret": false
+  },
+  {
+    "id": "full_potential",
+    "name": "Full Potential",
+    "desc": "Max out all permanent upgrades on one car in Campaign.",
+    "key": "full_potential",
+    "target": 1,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "loco_fortress",
+    "name": "Rolling Fortress",
+    "desc": "Max out locomotive HP and armor upgrades.",
+    "key": "loco_fortress",
+    "target": 1,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "elite_convoy",
+    "name": "Elite Convoy",
+    "desc": "Own 8 fully upgraded cars in Campaign.",
+    "key": "elite_convoy",
+    "target": 1,
+    "tier": 3,
+    "secret": false
+  },
+  {
+    "id": "beyond_limits",
+    "name": "Beyond Limits",
+    "desc": "Reach the first mastery tier in Survival.",
+    "key": "beyond_limits",
+    "target": 1,
+    "tier": 2,
+    "secret": false
+  },
+  {
+    "id": "perfectionist",
+    "name": "Perfectionist",
+    "desc": "Complete the campaign with 8 fully upgraded cars and a fully upgraded locomotive.",
+    "key": "perfectionist",
+    "target": 1,
+    "tier": 3,
+    "secret": false
+  }
+]
+

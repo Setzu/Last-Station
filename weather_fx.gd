@@ -13,8 +13,15 @@ var fork := PackedVector2Array()
 var rng := RandomNumberGenerator.new()
 var haze := ColorRect.new()
 var mist := ShaderMaterial.new()
+var rain_mask := ShaderMaterial.new()
+
+func set_tunnel(bounds: Vector2) -> void:
+	material = rain_mask if bounds.y > 0 else null
+	rain_mask.set_shader_parameter("tunnel_bounds", bounds)
+	mist.set_shader_parameter("tunnel_bounds", bounds)
 
 func _ready() -> void:
+	rain_mask.shader = preload("res://tunnel_weather.gdshader")
 	rng.randomize()
 	for i in 560:
 		seeds.append(Vector3(rng.randf(), rng.randf(), rng.randf()))
@@ -45,7 +52,7 @@ func _process(delta: float) -> void:
 		flash = 0.0
 		next_flash = 3.0
 		mist.set_shader_parameter("mode", MODES.get(mode, 0))
-	strength = move_toward(strength, 0.0 if wanted == "" else 1.0, delta * 0.42)
+	strength = move_toward(strength, 0.0 if wanted == "" else float(get_parent().get("weather_intensity")), delta * 0.42)
 	haze.visible = strength > 0.0
 	elapsed += delta
 	wind += delta * (1.0 + 0.37 * sin(elapsed * 1.41) + 0.23 * sin(elapsed * 0.57))
@@ -88,7 +95,7 @@ func _draw() -> void:
 func _rain() -> void:
 	var storm := mode == "thunderstorm"
 	var slant := 0.26 + 0.07 * sin(elapsed * 1.41) + (0.18 if storm else 0.0)
-	for i in (490 if storm else 350):
+	for i in AudioSettings.effect_count(490 if storm else 350):
 		var s := seeds[i]
 		var depth := s.z * s.z
 		var speed := 540.0 + 580.0 * depth
@@ -97,7 +104,7 @@ func _rain() -> void:
 		var p := Vector2(x, y)
 		var drop := Vector2(-slant, 1.0) * (8.0 + 24.0 * depth)
 		draw_line(p, p + drop, Color(0.76, 0.89, 1, strength * (0.17 + depth * 0.37)), 0.65 + depth * 0.85, true)
-	for i in range(490, 560):
+	for i in range(490, 490 + AudioSettings.effect_count(70)):
 		var s := seeds[i]
 		var age := fposmod(elapsed * 3.6 + s.z, 1.0)
 		var x := fposmod(s.x * 1280 - elapsed * 160, 1280)
@@ -114,7 +121,8 @@ func _rain() -> void:
 		draw_polyline(fork, Color(0.75, 0.9, 1, alpha * 0.8), 1.3, true)
 
 func _snow() -> void:
-	for s in seeds:
+	for index in AudioSettings.effect_count(seeds.size()):
+		var s := seeds[index]
 		var depth := s.z * s.z
 		var phase := elapsed * (1.1 + depth) + s.x * 48
 		var x := fposmod(s.x * 1400 - wind * (65 + 230 * depth) + 24 * sin(phase), 1400) - 60
@@ -126,7 +134,8 @@ func _snow() -> void:
 		draw_circle(p, radius, Color(0.94, 0.98, 1, strength * (0.44 + depth * 0.45)), true, -1, true)
 
 func _sand() -> void:
-	for s in seeds:
+	for index in AudioSettings.effect_count(seeds.size()):
+		var s := seeds[index]
 		var depth := s.z * s.z
 		var x := fposmod(s.x * 1360 - wind * (220 + 590 * depth), 1360) - 40
 		var y := s.y * 690 + 21 * sin(x * 0.009 + elapsed * 2.3 + s.y * 32)

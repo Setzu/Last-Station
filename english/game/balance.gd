@@ -1,0 +1,153 @@
+extends RefCounted
+
+const VERSION := "v1.0"
+const CAMPAIGN := "Campaign"
+const SURVIVAL := "Survival"
+const LENGTH := 40
+const BOSS_INTERVAL := 5
+const FORECAST := 3
+const LEVELS := ["Easy", "Normal", "Hard"]
+const CAPITAL := [1200, 600, 400]
+const HEALTH := [0.85, 1.0, 1.10]
+const DAMAGE := [0.80, 1.0, 1.10]
+const COUNT := [0.90, 1.0, 1.05]
+const STORM := [0.85, 1.0, 1.10]
+const HARD_RAMP_START := 5
+const HARD_RAMP_END := 20
+const LIMIT := 180
+const DURATIONS := [60, 90, 120, 150, 180]
+const EXTRA_TIME := [0, 0, 15, 0, 0, 0, 0]
+const BREAKDOWN := 1.2
+const SNOW_TIME := 1.25
+const SNOW_LOSS := 0.30
+const SAND_LOSS := 0.4
+const RAIN_LOSS := 0.15
+const BASE_SALE := 5
+const REPAIR := 2
+const REPAIR_DELAY := 3.0
+const BOSS_REWARD := 500
+const REWARD_STEP := 100
+const WAGON_PRICE := 2500.0
+const WAGON_GROWTH := 1.4
+const ELITE_START := 12
+const COUNTRIES := ["Central Valley", "Northern Pass", "Southern Plains", "Rainforest", "Seaboard", "Volcanic Lands", "Industrial Zone"]
+const CLIMATE := ["sandstorm", "snowstorm", "rain", "thunderstorm", "rain", "snowstorm", "thunderstorm"]
+const WEATHER := {"":"Clear", "rain":"Rain", "snowstorm":"Blizzard", "sandstorm":"Sandstorm", "thunderstorm":"Thunderstorm"}
+const KINDS := ["Standard", "Trading", "Industrial", "Military", "Maintenance", "Remote"]
+const ICONS := [1, 2, 7, 6, 4, 3]
+const RISK := ["Cautious", "Regular", "Perilous"]
+const THREAT := [0.88, 1.0, 1.32]
+const OUTPUT := [0.84, 1.0, 1.23]
+const SALE := [0.90, 1.0, 1.16]
+const ODDS := [0.10, 0.29, 0.54]
+const SERVICES := [{}, {"sale":1.20}, {"wagon":0.80}, {"defense":0.80}, {"repair":0.5}, {"all":1.25,"output":1.18}]
+const ENEMY_LIMIT := 36
+const OVERLOAD := 8.0
+const COOLDOWN := 32.0
+const BOOST := 1.75
+const BOSS_LEAD := 42.0
+const BOSS_LEAD_RATIO := 0.65
+const FINAL_LEAD := 95.0
+const BOSS_HP_MULT := 2.2
+const FINAL_HP := 2.8
+const PHASES := [0.70, 0.35]
+const MODULE_SHARE := 0.13
+const BOSS_NAMES := ["The Colossus", "The Hive", "The Thunderer", "The Devastator", "The Titan", "The Citadel", "The Bastion", "The Stalker"]
+# Conserver les identifiants historiques des succès, indépendamment de l'ordre des rencontres.
+const CITADEL := 5
+const BASTION := 6
+const TRACKER := 7
+const BOSS_ROTATION := [0, 1, 2, 3, 4, BASTION, TRACKER]
+const EVENT_ODDS := 0.45
+const EVENTS := ["salvage", "tunnel", "ambush", "breakdown", "rich", "peace", "merchant", "static"]
+
+static func boss_for(node: Dictionary, depth: int) -> int:
+	if node.final:
+		return CITADEL
+	var index := int(node.get("boss_index", -1))
+	if index < 0: # Anciennes sauvegardes et itinéraires linéaires.
+		index = maxi(0, int(node.get("depth", depth)) / BOSS_INTERVAL - 1)
+	return BOSS_ROTATION[index % BOSS_ROTATION.size()]
+
+static func duration(n: int) -> int:
+	return DURATIONS[4 if n >= LENGTH else mini(3, (n - 1) / 10)]
+
+static func _factor(n: int, level: int, factors: Array) -> float:
+	if level != 2:
+		return factors[level]
+	var progress := clampf(inverse_lerp(HARD_RAMP_START, HARD_RAMP_END, n), 0.0, 1.0)
+	return lerpf(factors[1], factors[2], progress)
+
+static func severity(n: int, level: int) -> float:
+	return _factor(n, level, STORM) * (1.0 + minf(0.35, (n - 1) * 0.009))
+
+static func enemy(n: int, level: int, threat: float, boss: bool, final: bool = false) -> Vector2i:
+	# Départ légèrement plus soutenu pour valoriser la défense dès les premiers secteurs,
+	# tout en préservant la courbe de fin de campagne.
+	var hp := 42.0 + mini(n - 1, 4) * 6.0 + maxi(n - 5, 0) * 5.2
+	var damage := 5.0 + (n - 1) * 0.5
+	if boss:
+		hp = (450.0 + n * 65.0) * BOSS_HP_MULT * (FINAL_HP if final else 1.0)
+		# La Citadelle reçoit son propre bonus, sans cumul.
+		hp *= 1.5 if final else (1.3 if n >= 25 else 1.0)
+		damage = 8.0 + n * 0.7
+		threat = maxf(threat, 1.0)
+	else:
+		hp *= 1.0 + 0.2 * clampf(inverse_lerp(20.0, LENGTH, n), 0.0, 1.0)
+	damage *= 1.0 + 0.2 * clampf(inverse_lerp(25.0, LENGTH, n), 0.0, 1.0)
+	var overflow := 1.0 + maxf(0, n - LENGTH) * 0.025
+	return Vector2i(maxi(1, roundi(hp * _factor(n, level, HEALTH) * threat * overflow)), maxi(1, roundi(damage * _factor(n, level, DAMAGE) * threat * overflow)))
+
+static func interval(n: int, level: int, threat: float) -> float:
+	return maxf(3.5, 9.0 / ((1.0 + (n - 1) * 0.068) * threat)) / _factor(n, level, COUNT)
+
+static func wave(n: int) -> int:
+	return mini(6, 1 + (n - 1) / 3) + int(n >= 24) + int(n >= 32) + int(n >= 40)
+
+static func archetype(n: int, roll: float) -> int:
+	var elite := minf(0.66, 0.20 + maxf(0, n - ELITE_START) * 0.012)
+	if n >= ELITE_START and roll < elite:
+		return randi_range(3, 7)
+	if n >= ELITE_START:
+		roll = (roll - elite) / (1.0 - elite)
+	if n >= 7 and roll < 0.18:
+		return 2
+	return 1 if n >= 4 and roll < 0.42 else 0
+
+
+# En Survie, les premières gares offrent moins d'occasions de préparer les boss.
+# Les renforts de la Ruche se cumulent avec les vagues normales du trajet 10.
+const SURVIVAL_VERSION := "survival-v3"
+const SURVIVAL_ESCORT_REDUCTION := {5: 1, 10: 2, 15: 1}
+const FIRST_HIVE_DEPTH := 10
+
+static func _survival_relief(depth: int) -> float:
+	return clampf((20.0 - depth) / 15.0, 0.0, 1.0)
+
+static func survival_escort(depth: int) -> int:
+	return maxi(1, wave(depth) - int(SURVIVAL_ESCORT_REDUCTION.get(depth, 0)))
+
+static func survival_spacing(depth: int, boss_trip: bool) -> float:
+	if depth < 4:
+		return 1.0
+	return 1.0 + _survival_relief(depth) * (0.70 if boss_trip else 0.23)
+
+static func survival_boss_health(depth: int) -> float:
+	return 1.0 - 0.30 * _survival_relief(depth)
+
+static func signature() -> int:
+	var values := [LENGTH,BOSS_INTERVAL,CAPITAL,HEALTH,DAMAGE,COUNT,STORM,HARD_RAMP_START,HARD_RAMP_END,LIMIT,DURATIONS,
+		EXTRA_TIME,BREAKDOWN,SNOW_TIME,SNOW_LOSS,SAND_LOSS,RAIN_LOSS,BASE_SALE,REPAIR,
+		BOSS_REWARD,REWARD_STEP,WAGON_PRICE,WAGON_GROWTH,ELITE_START,CLIMATE,THREAT,OUTPUT,
+		SALE,ODDS,SERVICES,ENEMY_LIMIT,OVERLOAD,COOLDOWN,BOOST,BOSS_LEAD,BOSS_LEAD_RATIO,FINAL_LEAD,BOSS_HP_MULT,FINAL_HP,
+		PHASES,MODULE_SHARE,EVENT_ODDS,EVENTS,REPAIR_DELAY,enemy(LENGTH,1,1.0,true,true)]
+	for n in [1,10,20,40,80]:
+		values.append([enemy(n,1,1.0,false),enemy(n,1,1.0,true),wave(n),interval(n,1,1.0),severity(n,1)])
+	values.append(FIRST_HIVE_DEPTH)
+	for n in [3,4,5,10,15,20]:
+		values.append([survival_escort(n),survival_spacing(n,false),survival_spacing(n,true),survival_boss_health(n)])
+	return hash(JSON.stringify(values))
+
+static func is_standard() -> bool:
+	return signature() == 1669046627
+

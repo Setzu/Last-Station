@@ -30,9 +30,15 @@ const REQUIRED_KEYS := [
 
 ## true si le menu a demandé de restaurer la dernière sauvegarde.
 var continue_requested := false
-## Facile, Normal, Difficile. Seul le capital initial varie.
-const STARTING_MONEY := [1200, 600, 200]
+const Rules = preload("res://balance.gd")
+const STARTING_MONEY := Rules.CAPITAL
+var scores = preload("res://score_service.gd").new()
+var mode := Rules.CAMPAIGN
 var difficulty := 1
+var pending_handicaps: Array[String] = []
+var open_survival_config_requested := false
+var open_leaderboard_requested := false
+var player_name := "Conducteur"
 
 
 ## Renvoie true si une sauvegarde existe et est valide.
@@ -49,8 +55,13 @@ func save_game(data: Dictionary) -> bool:
 	if file == null:
 		push_error("SaveGame: impossible d'écrire %s (erreur %d)." % [SAVE_PATH, FileAccess.get_open_error()])
 		return false
-	file.store_string(JSON.stringify(data, "\t"))
+	var payload := JSON.stringify(data, "", true, true)
+	file.store_string(payload)
 	file.close()
+	var stamp := FileAccess.open(SAVE_PATH + ".check", FileAccess.WRITE)
+	if stamp:
+		stamp.store_string(payload.sha256_text())
+		stamp.close()
 	return true
 
 
@@ -70,12 +81,18 @@ func load_game() -> Dictionary:
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return {}
 	var data: Dictionary = parsed
+	if data.has("network"):
+		var stamp := SAVE_PATH + ".check"
+		data.modified = not FileAccess.file_exists(stamp) or FileAccess.get_file_as_string(stamp) != text.sha256_text()
+	elif not FileAccess.file_exists(SAVE_PATH + ".legacy"):
+		DirAccess.copy_absolute(SAVE_PATH, SAVE_PATH + ".legacy")
 	var migrated := false
 	if is_legacy_save(data):
 		data = _migrate_legacy(data)
 		migrated = true
 	migrated = _ensure_wagon_fields(data) or migrated
 	migrated = _ensure_locomotive_fields(data) or migrated
+	migrated = _ensure_powers_fields(data) or migrated
 	if not is_valid_save(data):
 		push_warning("SaveGame: sauvegarde invalide ignorée (%s)." % SAVE_PATH)
 		return {}
@@ -88,6 +105,8 @@ func load_game() -> Dictionary:
 func delete_save() -> void:
 	if FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(SAVE_PATH)
+	if FileAccess.file_exists(SAVE_PATH + ".check"):
+		DirAccess.remove_absolute(SAVE_PATH + ".check")
 
 
 ## Renvoie true si le dictionnaire est une sauvegarde antérieure
@@ -148,6 +167,18 @@ func _ensure_wagon_fields(data: Dictionary) -> bool:
 			if not wagon_dict.has("armor_cost"):
 				wagon_dict["armor_cost"] = Wagon.BASE_ARMOR_COST
 				modified = true
+			var w_type := str(wagon_dict.get("type", Wagon.TYPE_PRODUCTION))
+			if not wagon_dict.has("role_upgrades"):
+				wagon_dict["role_upgrades"] = maxi(0, int(wagon_dict.get("level", 1)) - 1)
+				modified = true
+			if not wagon_dict.has("hp_upgrades"):
+				var base_hp := UpgradeConfig.wagon_base_hp(w_type)
+				wagon_dict["hp_upgrades"] = maxi(0, int(roundi(float(maxi(0, int(wagon_dict.get("max_hp", base_hp)) - base_hp)) / float(Wagon.RESISTANCE_HP_PER_LEVEL))))
+				modified = true
+			if not wagon_dict.has("armor_upgrades"):
+				var base_arm := UpgradeConfig.wagon_base_armor_level(w_type)
+				wagon_dict["armor_upgrades"] = clampi(int(wagon_dict.get("armor_level", base_arm)) - base_arm, 0, UpgradeConfig.wagon_armor_cap(w_type))
+				modified = true
 	return modified
 
 
@@ -167,13 +198,53 @@ func _ensure_locomotive_fields(data: Dictionary) -> bool:
 	if not loco_dict.has("hp") or not (loco_dict["hp"] is int or loco_dict["hp"] is float):
 		loco_dict["hp"] = int(loco_dict.get("max_hp", LOCOMOTIVE_MAX_HP))
 		modified = true
+	if not loco_dict.has("armor_level") or not (loco_dict["armor_level"] is int or loco_dict["armor_level"] is float):
+		loco_dict["armor_level"] = 1
+		modified = true
+	if not loco_dict.has("armor_cost") or not (loco_dict["armor_cost"] is int or loco_dict["armor_cost"] is float):
+		loco_dict["armor_cost"] = Wagon.BASE_ARMOR_COST
+		modified = true
+	if not loco_dict.has("hp_upgrades") or not (loco_dict["hp_upgrades"] is int or loco_dict["hp_upgrades"] is float):
+		loco_dict["hp_upgrades"] = maxi(0, int(roundi(float(maxi(0, int(loco_dict.get("max_hp", LOCOMOTIVE_MAX_HP)) - LOCOMOTIVE_MAX_HP)) / float(Wagon.RESISTANCE_HP_PER_LEVEL))))
+		modified = true
+	if not loco_dict.has("armor_upgrades") or not (loco_dict["armor_upgrades"] is int or loco_dict["armor_upgrades"] is float):
+		loco_dict["armor_upgrades"] = clampi(int(loco_dict.get("armor_level", 1)) - 1, 0, UpgradeConfig.LOCO_ARMOR_CAP)
+		modified = true
 	return modified
+
+
+## Ajoute le bloc « powers » aux anciennes sauvegardes : la Surcharge est
+## débloquée et équipée par défaut pour conserver le comportement antérieur.
+func _ensure_powers_fields(data: Dictionary) -> bool:
+	var raw: Variant = data.get("powers")
+	if typeof(raw) == TYPE_DICTIONARY and (raw as Dictionary).has("unlocked") and (raw as Dictionary).has("equipped"):
+		return false
+	var legacy_cd := maxf(0.0, float(data.get("cooldown", 0.0)))
+	var legacy_od := maxf(0.0, float(data.get("overdrive", 0.0)))
+	var cd_dict: Dictionary = {}
+	var act_dict: Dictionary = {}
+	if legacy_cd > 0.0:
+		cd_dict["overload"] = legacy_cd
+	if legacy_od > 0.0:
+		act_dict["overload"] = {"remaining": legacy_od, "duration": Rules.OVERLOAD, "target_id": ""}
+	data["powers"] = {
+		"unlocked": ["overload"],
+		"equipped": ["overload"],
+		"cooldowns": cd_dict,
+		"active_effects": act_dict,
+	}
+	return true
 
 
 ## Vérifie le format courant : clés requises présentes, argent et
 ## ressources numériques, locomotive valide si présente,
 ## liste de wagons non vide et valide.
 func is_valid_save(data: Dictionary) -> bool:
+	if data.has("network"):
+		if not data.network is Dictionary or not preload("res://rail_network.gd").valid(data.network):
+			return false
+		if data.get("difficulty") != data.network.level or data.get("station_number") != data.network.path.size():
+			return false
 	for key in REQUIRED_KEYS:
 		if not data.has(key):
 			return false
@@ -201,4 +272,3 @@ func is_valid_save(data: Dictionary) -> bool:
 		if typeof(wagon) != TYPE_DICTIONARY or not Wagon.is_valid_dict(wagon):
 			return false
 	return true
-

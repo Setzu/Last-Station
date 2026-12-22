@@ -14,7 +14,7 @@ func _ready() -> void:
 	color = Color("041517d9")
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_label(self, "CHOISIS TA DIFFICULTÉ", Rect2(0, 27, 1280, 62), 40, UI.PAPER)
-	_label(self, "Seul le budget de départ change.", Rect2(0, 89, 1280, 30), 19, Color("d0ddd7"))
+	_label(self, "Capital de départ, résistance des ennemis et intensité des intempéries", Rect2(0, 89, 1280, 30), 19, Color("d0ddd7"))
 	for i in MODES.size():
 		_add_card(i)
 	var back := Button.new()
@@ -63,7 +63,7 @@ func _add_card(index: int) -> void:
 	cash += " $"
 	card.accessibility_name = MODES[index] + " — " + cash
 	for state in ["normal", "hover", "pressed", "focus"]:
-		var focus := state == "focus"
+		var focus: bool = state == "focus"
 		var style := UI.plate(UI.STEEL if state == "normal" else Color("204046"), accent, 0)
 		style.set_border_width_all(2 if state == "normal" else 4)
 		style.draw_center = not focus
@@ -85,7 +85,8 @@ func _add_card(index: int) -> void:
 	picture.size = Vector2(292, 292)
 	card.add_child(picture)
 	_label(card, MODES[index], Rect2(0, 309, 304, 36), 23, accent)
-	_label(card, cash, Rect2(0, 344, 304, 78), 52, UI.PAPER)
+	_label(card, cash, Rect2(0, 342, 304, 58), 44, UI.PAPER)
+	var descriptions := ["Moins de drones, météo clémente", "Menace et météo de référence", "Drones renforcés, météo sévère"]
+	_label(card, descriptions[index], Rect2(0, 403, 304, 26), 15, UI.PAPER)
 	card.mouse_entered.connect(card.grab_focus)
 	card.pressed.connect(chosen.emit.bind(index))
-

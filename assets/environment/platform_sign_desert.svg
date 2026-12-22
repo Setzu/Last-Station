@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="720" height="488" viewBox="0 0 180 122">
+<defs>
+ <g id="star" stroke="#43281c" stroke-width=".8">
+  <circle r="8" fill="#6c3921"/><circle r="7" fill="#38231d" stroke="#cb8846"/>
+  <path d="M0-7L2-2L7-2L3 1L4 6L0 3L-4 6L-3 1L-7-2L-2-2Z" fill="#f3bd6c"/>
+  <path d="M0 0L0-6L2-2L6-2ZM0 0L4 5L0 3L-4 5Z" fill="#ac632b" stroke="none"/>
+ </g>
+ <g id="grass">
+  <path d="M0 0Q-4-10-12-12L-4-8L-10-18L-2-8L-3-24L1-7L7-19L4-6L13-12L5-2Z" fill="#884622"/>
+  <path d="M0-1L-5-13L-1-8L-2-20L2-6L7-16L4-5L9-8L3-1" fill="#e1a34b"/>
+ </g>
+</defs>
+<use xlink:href="#star" x="30" y="49"/><use xlink:href="#star" x="150" y="49"/>
+<use xlink:href="#grass" x="24" y="112"/><use xlink:href="#grass" transform="translate(155 112) scale(.8)"/>
+<path d="M4 115L18 110L33 109L52 115L24 117ZM123 114L141 108L160 111L176 115L149 116Z" fill="#8d4224"/>
+<path d="M7 114L18 109L33 108L44 112L25 111ZM126 113L140 107L152 109L142 110Z" fill="#e49852"/>
+<path d="M10 34L34 32L47 34L67 35L34 35ZM117 34L143 32L167 35Z" fill="#df8741"/>
+<path d="M149 112L154 106L161 105L166 112Z" fill="#623127"/><path d="M149 112L154 106L161 105L157 109Z" fill="#bf7350"/>
+</svg>

@@ -16,7 +16,7 @@ extends Node2D
 ## Rayon de détection de base autour du centre de la tourelle (px).
 const DETECTION_RANGE := 300.0
 ## Intervalle de tir de base (secondes) : un projectile par seconde.
-const FIRE_INTERVAL := 1.0
+const FIRE_INTERVAL := TurretStats.BASE_FIRE_INTERVAL
 ## Dégâts de base par balle.
 const BASE_DAMAGE := 10
 ## Décalage de la bouche du canon depuis le centre, le long de l'axe du canon.
@@ -83,14 +83,27 @@ func _update_weapon() -> void:
 	barrel.scale = Vector2(35, 18) / frame.size
 	barrel.offset = -Vector2(9, 9) / barrel.scale
 
+func can_attack_enemy(enemy: Drone, effective_range: float) -> bool:
+	if enemy == null or not is_instance_valid(enemy) or enemy.is_queued_for_deletion():
+		return false
+	if not enemy.can_be_targeted():
+		return false
+	return global_position.distance_to(enemy.global_position) < effective_range
+
+
 func _closest_enemy() -> Node2D:
-	var best: Node2D
-	var best_dist := range_px
+	var effective_range := range_px
 	var game := get_tree().current_scene
-	if game.has_method("turret_range_factor"):
-		best_dist *= float(game.call("turret_range_factor"))
+	if game != null and game.has_method("turret_range_factor"):
+		effective_range *= float(game.call("turret_range_factor"))
+	if game != null and game.has_method("get_priority_target"):
+		var priority: Drone = game.call("get_priority_target") as Drone
+		if can_attack_enemy(priority, effective_range):
+			return priority
+	var best: Node2D
+	var best_dist := effective_range
 	for enemy in enemies_root.get_children():
-		if not (enemy is Drone) or enemy.hp <= 0:
+		if not (enemy is Drone) or not enemy.can_be_targeted():
 			continue
 		var dist := global_position.distance_to(enemy.global_position)
 		if dist < best_dist:
@@ -113,14 +126,14 @@ func _process(delta: float) -> void:
 	if target == null:
 		return
 	# Le canon vise toujours la cible courante.
-	barrel.rotation = (target.global_position - global_position).angle()
+	barrel.rotation = ((target as Drone).aim_point() - global_position).angle()
 	var game := get_tree().current_scene
 	var rate := 1.0
 	if game.has_method("turret_rate_factor"):
 		rate = float(game.call("turret_rate_factor", self))
 	_fire_timer += delta * rate
-	if _fire_timer >= fire_interval:
-		_fire_timer = 0.0
+	while _fire_timer >= fire_interval:
+		_fire_timer -= fire_interval
 		_shoot()
 
 
@@ -143,5 +156,3 @@ func _shoot() -> void:
 	projectile.kind = kind
 	projectile.get_node("Bullet").color = Color(TurretStats.COLORS[kind])
 	projectile.scale = Vector2(1.7, 1.7) if kind in [1, 2] else Vector2.ONE
-
-

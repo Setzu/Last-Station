@@ -6,9 +6,13 @@ uniform float elapsed = 0.0;
 uniform float intensity = 0.0;
 uniform int mode = 0;
 uniform float night = 0.0;
+uniform vec2 tunnel_bounds = vec2(-2000.0);
 
 void fragment() {
 	vec2 uv = UV;
+	if (uv.x * 1280.0 >= tunnel_bounds.x && uv.x * 1280.0 <= tunnel_bounds.y) {
+		discard;
+	}
 	float ground = smoothstep(0.39, 0.95, uv.y);
 	float storm = mode == 2 ? 1.0 : 0.0;
 	vec2 flow = vec2(wind * (0.13 + storm * 0.29), 0.01 * elapsed);

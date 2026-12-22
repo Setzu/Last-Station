@@ -87,7 +87,7 @@ func set_weather(kind: String) -> void:
 		weather_player.volume_db = -18.0
 		weather_player.play()
 
-func play_effect(filename: String) -> void:
+func play_effect(filename: String, volume_db := -10.0, pitch_scale := 1.0) -> void:
 	var stream := _load_audio(filename)
 	if stream == null:
 		return
@@ -95,9 +95,35 @@ func play_effect(filename: String) -> void:
 	effect.bus = AudioSettings.EFFECTS
 	add_child(effect)
 	effect.stream = stream
-	effect.volume_db = -10.0
+	effect.volume_db = volume_db
+	effect.pitch_scale = pitch_scale
 	effect.finished.connect(effect.queue_free)
 	effect.play()
+
+
+func play_power_ready() -> void:
+	play_effect("achievement_unlock.wav", -21.0, 1.32)
+
+
+func play_upgrade_max() -> void:
+	play_effect("achievement_unlock.wav", -14.0, 1.15)
+
+
+func play_mastery_up() -> void:
+	play_effect("achievement_unlock.wav", -12.0, 1.42)
+
+
+func play_speed_click(speed: int) -> void:
+	var pitch := 1.18 if speed <= 1 else (1.38 if speed == 2 else 1.60)
+	play_effect("upgrade_purchase.wav", -18.0, pitch)
+
+
+func play_target_lock(cancelled := false) -> void:
+	var filename := "target_lock.wav" if ResourceLoader.exists("res://assets/audio/target_lock.wav") else "game_effect_variant_1.wav"
+	if cancelled:
+		play_effect(filename, -18.0, 0.76)
+	else:
+		play_effect(filename, -11.0, 1.0)
 
 # Sons optionnels de la V33. En l'absence de fichiers, les effets restent visuels.
 var combat_sounds: Dictionary = {}

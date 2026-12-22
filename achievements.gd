@@ -70,17 +70,22 @@ func _show_next() -> void:
 	var panel := PanelContainer.new()
 	layer.add_child(panel)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	panel.offset_left = -390
+	panel.offset_left = -425
 	panel.offset_right = -20
 	panel.offset_top = 85
 	panel.add_theme_stylebox_override("panel", style(Color("20282e"), Color("d6b278")))
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 12)
+	panel.add_child(row)
+	row.add_child(preload("res://achievement_badges.gd").make(d.id, 56))
 	var label := Label.new()
-	label.text = "★  SUCCÈS DÉBLOQUÉ\n" + str(d.name)
+	label.text = "SUCCÈS DÉBLOQUÉ\n" + str(d.name)
 	label.add_theme_color_override("font_color", Color("e5c38c"))
-	label.add_theme_font_size_override("font_size", 20)
+	label.add_theme_font_size_override("font_size", 17)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(label)
+	row.add_child(label)
 	var path := "res://assets/audio/achievement_unlock.wav"
 	if ResourceLoader.exists(path):
 		audio.stream = load(path) as AudioStream
@@ -93,4 +98,5 @@ func _show_next() -> void:
 	await tween.finished
 	panel.queue_free()
 	_show_next()
+
 

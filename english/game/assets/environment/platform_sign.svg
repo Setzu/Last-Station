@@ -1,0 +1,46 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" width="720" height="488" viewBox="0 0 180 122">
+ <defs>
+  <linearGradient id="oak" x2="0" y2="1">
+   <stop stop-color="#ab7446"/><stop offset=".08" stop-color="#74462c"/><stop offset=".35" stop-color="#513122"/><stop offset=".85" stop-color="#392720"/><stop offset="1" stop-color="#241917"/>
+  </linearGradient>
+  <linearGradient id="iron">
+   <stop stop-color="#19191d"/><stop offset=".32" stop-color="#796556"/><stop offset=".5" stop-color="#4a413b"/><stop offset="1" stop-color="#211e21"/>
+  </linearGradient>
+  <radialGradient id="glass"><stop stop-color="#ffffde"/><stop offset=".5" stop-color="#ffe990"/><stop offset="1" stop-color="#ed7411"/></radialGradient>
+  <radialGradient id="shadow"><stop stop-color="#0b101e" stop-opacity=".85"/><stop offset="1" stop-color="#0b101e" stop-opacity="0"/></radialGradient>
+  <g id="post" stroke="#1b1617">
+   <path d="M0 26l12 1 1 85H0z" fill="#573627" stroke-width="2"/>
+   <path d="M2 28v82m4-19-1 14" stroke="#aa7043"/>
+   <path d="M10 28v84" stroke-width="3"/>
+   <path d="M-1 25h14v5H-1zm0 73h14v4H-1z" fill="url(#iron)"/>
+   <circle cx="5" cy="100" r="1" fill="#b8976c"/>
+  </g>
+  <g id="board">
+   <path d="M10 0h159l1 7-4 1 4 1-1 19H11l-1-8 7-1-7-1z" fill="url(#oak)" stroke="#211515" stroke-width="1.5"/>
+   <path d="M13 3l44 1 23-1 38 1 48-1M12 16l15-2 11 1m74 7 28-2 27 1M14 24l48-1 27 2 44-1" stroke="#d39960" opacity=".34" fill="none" stroke-width=".7"/>
+   <path d="M11 7l45 2-23-2m132 5-30-2-36 1 39-2m-126 11 41-2-31 3m142 4-28-1 18 2" fill="#221317" opacity=".66"/>
+   <path d="M12 26h154" stroke="#b57b4b" opacity=".4"/>
+  </g>
+  <g id="brace" stroke="#211a18">
+   <path d="M0 0h20v5H6v10H0z" fill="url(#iron)"/>
+   <path d="M1 1h18M1 2v12" stroke="#c5a17b" stroke-width=".75"/>
+   <circle cx="3" cy="3" r="1.6" fill="#ba895c"/><circle cx="3" cy="12" r="1.3" fill="#b59a79"/><circle cx="16" cy="2.5" r="1.3" fill="#be9b72"/>
+  </g>
+ </defs>
+ <ellipse cx="92" cy="111" rx="88" ry="10" fill="url(#shadow)"/>
+ <ellipse cx="32" cy="112" rx="26" ry="5" fill="url(#shadow)"/>
+ <ellipse cx="148" cy="112" rx="26" ry="5" fill="url(#shadow)"/>
+ <use xlink:href="#post" x="26"/><use xlink:href="#post" x="142"/>
+ <rect x="11" y="34" width="158" height="59" rx="2" fill="#1e1615"/>
+ <use xlink:href="#board" y="34"/><use xlink:href="#board" y="62"/>
+ <use xlink:href="#brace" x="10" y="34"/><use xlink:href="#brace" transform="translate(170 34) scale(-1 1)"/>
+ <use xlink:href="#brace" transform="translate(10 90) scale(1 -1)"/><use xlink:href="#brace" transform="translate(170 90) scale(-1 -1)"/>
+ <g stroke="#211819" stroke-width="1.5" fill="url(#iron)">
+  <circle cx="90" cy="8" r="4" fill="none"/>
+  <path d="M81 34v-4l4-3h10l4 3v4zM80 15l5-4V9h10v2l5 4v2H80z"/>
+  <path d="M83 17h14l-2 11H85z" fill="url(#glass)"/>
+  <path d="M86 17l1 11m7-11-1 11" stroke="#7b421f" stroke-width=".8"/>
+  <path d="M82 15h15m-14 16h13" stroke="#d8a364" stroke-width=".8"/>
+ </g>
+</svg>
+
