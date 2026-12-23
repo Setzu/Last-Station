@@ -3,20 +3,33 @@ extends RefCounted
 const Events = preload("res://game/event_rules.gd")
 const B = preload("res://core/balance.gd")
 const CAMPAIGN_BOSSES := CampaignProgress.CAMPAIGN_SECTORS # Sept rencontres distinctes, puis la Citadelle.
-const SECTOR_COLS := 6 # Colonnes internes par secteur (c = 1..5 branches + c = 6 boss obligatoire)
+const SECTOR_COLS := 6 # Colonnes internes par secteur (c = 1..5 étapes de lignes + c = 6 boss obligatoire)
 
-# Paramètres centralisés de génération du DAG de campagne (faciles à équilibrer).
-const TOPOLOGY_COUNTS := [
-	[2, 3, 2, 2, 2], # 0 : Vallée principale + ligne parallèle directe (5 ou 6 trajets)
-	[2, 2, 3, 2, 2], # 1 : Bifurcation à deux embranchements + nœud central (4 à 6 trajets)
-	[3, 2, 3, 2, 2], # 2 : Grand échangeur + ligne panoramique (5 ou 6 trajets)
-	[2, 2, 2, 2, 2], # 3 : Double corridor avec jonction centrale (4 ou 5 trajets)
+const LINE_NAMES := {
+	"short": ["Voie Express", "Ligne de Front", "Percée Directe", "Corridor d'Assaut"],
+	"medium": ["Route Marchande", "Axe Industriel", "Ligne Impériale", "Voie Centrale"],
+	"long": ["Grand Détour", "Boucle Panoramique", "Voie des Ateliers", "Chemin de Crête"],
+}
+
+# Profils de risques par archétype de ligne (jamais 100 % Prudent).
+const SHORT_RISK_PROFILES := [
+	[1, 2, 2],
+	[1, 1, 2],
+	[2, 1, 2],
+	[0, 2, 2],
 ]
-const RISK_POOLS_2_STD := [[0, 1], [0, 2], [1, 2], [1, 1], [1, 2]]
-const RISK_POOLS_2_HARD := [[1, 2], [1, 1], [1, 2], [2, 2]]
-const RISK_POOLS_3_STD := [[0, 1, 2], [1, 1, 2], [0, 2, 2], [1, 2, 2]]
-const RISK_POOLS_3_HARD := [[1, 1, 2], [1, 2, 2], [1, 1, 2], [0, 2, 2]]
-const LATE_SECTOR_START := 2
+const MEDIUM_RISK_PROFILES := [
+	[0, 1, 1, 2],
+	[1, 1, 2, 1],
+	[0, 1, 2, 1],
+	[1, 0, 1, 2],
+]
+const LONG_RISK_PROFILES := [
+	[0, 1, 0, 1, 2],
+	[0, 1, 1, 1, 2],
+	[1, 0, 1, 2, 1],
+	[0, 1, 2, 0, 1],
+]
 
 var mode := B.CAMPAIGN
 var level := 1
@@ -33,19 +46,21 @@ func setup(value: int, game_mode: String, difficulty: int, weather_mult := 1.0) 
 	level = difficulty
 	weather_odds_mult = maxf(0.0, weather_mult)
 	var root_node := {
-		"country": 0, "kind": 0, "sale": 1.0, "links": [],
+		"country": 0, "kind": 0, "sale": 1.0, "links": [], "edges": [],
 		"boss": false, "final": false, "depth": 0, "boss_index": -1,
 	}
-	if mode == B.CAMPAIGN:
-		root_node["edges"] = []
 	rows = [[root_node]]
 	path = [0]
 	path_cols = [0]
 	extend()
 
 
+func is_corridor_network() -> bool:
+	return not rows.is_empty() and rows[0] is Array and not rows[0].is_empty() and rows[0][0] is Dictionary and rows[0][0].has("edges")
+
+
 func is_flexible_campaign() -> bool:
-	return mode == B.CAMPAIGN and not rows.is_empty() and rows[0][0].has("edges")
+	return mode == B.CAMPAIGN and is_corridor_network()
 
 
 func current_col() -> int:
@@ -54,11 +69,29 @@ func current_col() -> int:
 	return maxi(0, path.size() - 1)
 
 
+func is_at_junction() -> bool:
+	return outgoing(current_col(), int(path.back())).size() > 1
+
+
 func extend() -> void:
 	if mode == B.CAMPAIGN:
 		if rows.size() <= 1:
 			_build_campaign()
 		return
+	if not is_corridor_network():
+		_extend_legacy_survival()
+		return
+	# En mode Survie, génère toujours au moins le secteur courant et le suivant.
+	var cur_sector := current_col() / SECTOR_COLS
+	var target_sectors := cur_sector + 2
+	var built_sectors := (rows.size() - 1) / SECTOR_COLS
+	while built_sectors < target_sectors:
+		_append_sector(built_sectors, false)
+		built_sectors += 1
+
+
+func _extend_legacy_survival() -> void:
+	# Compatibilité avec d'éventuelles anciennes sauvegardes Survie sans arêtes `edges`.
 	var horizon := path.size() + B.FORECAST
 	while rows.size() <= horizon:
 		var n := rows.size()
@@ -75,7 +108,9 @@ func extend() -> void:
 			if reverse:
 				risk = 2 - risk
 			var boss_index := n / B.BOSS_INTERVAL - 1 if boss else -1
-			row.append(_destination(rng, n, (region + i * 3) % 7, (offset + i * 2) % 6, risk, boss, false, boss_index))
+			var dest := _destination(rng, n, (region + i * 3) % 7, (offset + i * 2) % 6, risk, boss, false, boss_index)
+			dest.erase("edges")
+			row.append(dest)
 		var prev: Array = rows.back()
 		for lane in prev.size():
 			var links := []
@@ -92,172 +127,132 @@ func extend() -> void:
 
 func _build_campaign() -> void:
 	# 8 secteurs fermés chacun par un boss obligatoire (colonnes 6, 12, ..., 48).
-	# Chaque secteur génère un véritable réseau de branches interconnectées
-	# de longueurs naturellement variables, sans raccourci, détour ni voie express.
-	var prev_had_prudent := false
+	# Chaque carrefour propose 2 ou 3 lignes complètes indépendantes (de 3 à 5 trajets chacune)
+	# qui convergent toutes vers le boss en bout de secteur.
 	for s in range(CAMPAIGN_BOSSES):
-		var base_col := s * SECTOR_COLS
-		var base_depth := s * B.BOSS_INTERVAL
-		var rng := RandomNumberGenerator.new()
-		rng.seed = hash("%d/sector/%d" % [network_seed, s])
-		var topology := rng.randi_range(0, 3)
-		var flip := rng.randf() < 0.5
-
-		var counts: Array = TOPOLOGY_COUNTS[topology]
-
-		for step in range(1, SECTOR_COLS):
-			var depth := CampaignProgress.depth_for_sector_step(s, step, SECTOR_COLS, false)
-			var built := _make_branch_row(rng, depth, int(counts[step - 1]), prev_had_prudent, s)
-			rows.append(built["row"])
-			prev_had_prudent = bool(built["has_prudent"])
-
-		# c = 6 : Boss obligatoire du secteur (La Citadelle sur s == 7).
-		var boss_depth := CampaignProgress.depth_for_sector_step(s, SECTOR_COLS, SECTOR_COLS, true)
-		var is_final := (s == CAMPAIGN_BOSSES - 1)
-		var boss_country := rng.randi_range(0, 6)
-		var boss_kind := rng.randi_range(0, 5)
-		rows.append([_destination(rng, boss_depth, boss_country, boss_kind, 1, true, is_final, s)])
-		prev_had_prudent = false
-
-		# Câblage naturel des branches (toutes convergent vers le boss de fin de secteur).
-		_connect_all(base_col, base_col + 1)
-		match topology:
-			0:
-				# Vallée principale (6 trajets) + ligne parallèle directe passant de c2 à c4 (5 trajets).
-				_connect_adjacent(base_col + 1, base_col + 2)
-				_connect_adjacent(base_col + 2, base_col + 3)
-				_connect_adjacent(base_col + 3, base_col + 4)
-				_connect_adjacent(base_col + 4, base_col + 5)
-				if not flip:
-					_add_edge(base_col + 2, 0, base_col + 4, 0)
-				else:
-					_add_edge(base_col + 2, 2, base_col + 4, 1)
-			1:
-				# Bifurcation à deux embranchements + nœud central (4 à 6 trajets).
-				_connect_adjacent(base_col + 1, base_col + 2)
-				_connect_adjacent(base_col + 2, base_col + 3)
-				_connect_adjacent(base_col + 3, base_col + 4)
-				_connect_adjacent(base_col + 4, base_col + 5)
-				if not flip:
-					_add_edge(base_col + 1, 0, base_col + 3, 0)
-					_add_edge(base_col + 3, 0, base_col + 5, 0)
-					_add_edge(base_col + 2, 1, base_col + 4, 1)
-				else:
-					_add_edge(base_col + 1, 1, base_col + 3, 2)
-					_add_edge(base_col + 3, 2, base_col + 5, 1)
-					_add_edge(base_col + 2, 0, base_col + 4, 0)
-			2:
-				# Grand échangeur (5 ou 6 trajets) avec embranchement panoramique en c1 -> c3.
-				_connect_adjacent(base_col + 1, base_col + 2)
-				_connect_adjacent(base_col + 2, base_col + 3)
-				_connect_adjacent(base_col + 3, base_col + 4)
-				_connect_adjacent(base_col + 4, base_col + 5)
-				if not flip:
-					_add_edge(base_col + 1, 2, base_col + 3, 2)
-				else:
-					_add_edge(base_col + 1, 0, base_col + 3, 0)
-			3:
-				# Double corridor avec jonction centrale (4 ou 5 trajets).
-				if not flip:
-					_set_edges(base_col + 1, 0, [
-						{"col": base_col + 2, "lane": 0},
-						{"col": base_col + 3, "lane": 0},
-					])
-					_set_edges(base_col + 1, 1, [
-						{"col": base_col + 2, "lane": 1},
-						{"col": base_col + 3, "lane": 1},
-					])
-					_set_edges(base_col + 2, 0, [
-						{"col": base_col + 4, "lane": 0},
-						{"col": base_col + 3, "lane": 0},
-					])
-					_set_edges(base_col + 2, 1, [
-						{"col": base_col + 3, "lane": 1},
-						{"col": base_col + 4, "lane": 1},
-					])
-					_set_edges(base_col + 3, 0, [
-						{"col": base_col + 4, "lane": 0},
-						{"col": base_col + 5, "lane": 0},
-					])
-					_set_edges(base_col + 3, 1, [
-						{"col": base_col + 4, "lane": 1},
-						{"col": base_col + 5, "lane": 1},
-					])
-					_connect_adjacent(base_col + 4, base_col + 5)
-				else:
-					_set_edges(base_col + 1, 0, [
-						{"col": base_col + 2, "lane": 0},
-						{"col": base_col + 3, "lane": 0},
-					])
-					_set_edges(base_col + 1, 1, [
-						{"col": base_col + 2, "lane": 1},
-						{"col": base_col + 3, "lane": 1},
-					])
-					_set_edges(base_col + 2, 0, [
-						{"col": base_col + 3, "lane": 0},
-						{"col": base_col + 4, "lane": 0},
-					])
-					_set_edges(base_col + 2, 1, [
-						{"col": base_col + 4, "lane": 1},
-						{"col": base_col + 3, "lane": 1},
-					])
-					_set_edges(base_col + 3, 0, [
-						{"col": base_col + 5, "lane": 0},
-						{"col": base_col + 4, "lane": 0},
-					])
-					_set_edges(base_col + 3, 1, [
-						{"col": base_col + 4, "lane": 1},
-						{"col": base_col + 5, "lane": 1},
-					])
-					_connect_adjacent(base_col + 4, base_col + 5)
-
-		# Toutes les branches du secteur convergent obligatoirement vers le boss en c = 6.
-		_connect_all(base_col + 5, base_col + 6)
-		_sort_sector_edges(base_col, base_col + SECTOR_COLS)
+		_append_sector(s, true)
 
 
-func _make_branch_row(rng: RandomNumberGenerator, depth: int, count: int, prev_had_prudent: bool, sector_index: int) -> Dictionary:
-	var offset := rng.randi_range(0, 5)
-	var region := rng.randi_range(0, 6)
-	var risks: Array[int] = _pick_risk_profile(rng, count, prev_had_prudent, sector_index)
-	# Mélanger l'ordre vertical pour éviter tout schéma prévisible.
-	for i in range(risks.size() - 1, 0, -1):
+func _append_sector(s: int, is_campaign: bool) -> void:
+	var base_col := s * SECTOR_COLS
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%d/corridor/%s/%d" % [network_seed, mode, s])
+
+	# 2 ou 3 directions au carrefour (toujours 3 au tout premier carrefour).
+	var line_count := 3 if (s == 0 or rng.randf() < 0.72) else 2
+	var lengths: Array = [3, 4, 5] if line_count == 3 else ([3, 5] if rng.randf() < 0.5 else [4, 5])
+	# Mélange l'ordre vertical des lignes pour éviter tout schéma figé.
+	for i in range(lengths.size() - 1, 0, -1):
 		var j := rng.randi_range(0, i)
-		var tmp := risks[i]
-		risks[i] = risks[j]
-		risks[j] = tmp
-	var row := []
-	var has_prudent := false
-	for i in count:
-		var r: int = risks[i]
-		if r == 0:
-			has_prudent = true
-		var country := (region + i * 2 + rng.randi_range(0, 1)) % B.COUNTRIES.size()
-		# Éviter les doublons de pays sur la même colonne lorsque c'est possible.
-		while _row_has_country(row, country) and row.size() < B.COUNTRIES.size():
-			country = (country + 1) % B.COUNTRIES.size()
-		var kind := (offset + i * 2 + rng.randi_range(0, 1)) % B.KINDS.size()
-		row.append(_destination(rng, depth, country, kind, r, false, false, -1))
-	return {"row": row, "has_prudent": has_prudent}
+		var tmp: int = int(lengths[i])
+		lengths[i] = int(lengths[j])
+		lengths[j] = tmp
+
+	# Prépare les 5 colonnes d'étapes du secteur (toutes non vides car max(lengths) == 5).
+	for _step in range(1, SECTOR_COLS):
+		rows.append([])
+
+	# Colonne c = 6 : Boss hors des lignes (La Citadelle sur s == 7 en Campagne).
+	var is_final := is_campaign and (s == CAMPAIGN_BOSSES - 1)
+	var boss_depth := CampaignProgress.depth_for_sector_step(s, SECTOR_COLS, SECTOR_COLS, true) if is_campaign else ((s + 1) * B.BOSS_INTERVAL)
+	var boss_country := rng.randi_range(0, B.COUNTRIES.size() - 1)
+	var boss_kind := rng.randi_range(0, B.KINDS.size() - 1)
+	var boss_node := _destination(rng, boss_depth, boss_country, boss_kind, 1, true, is_final, s)
+	rows.append([boss_node])
+	var boss_col := base_col + SECTOR_COLS
+
+	var junction_edges := []
+	var base_region := rng.randi_range(0, B.COUNTRIES.size() - 1)
+	var base_service := rng.randi_range(0, B.KINDS.size() - 1)
+
+	for i in range(line_count):
+		var line_len: int = int(lengths[i])
+		var arch := _archetype_for_length(line_len)
+		var name_pool: Array = LINE_NAMES[arch]
+		var line_name: String = str(name_pool[(s + i + rng.randi_range(0, name_pool.size() - 1)) % name_pool.size()])
+		var risks := _risks_for_line(rng, arch, s)
+		var services := _services_for_line(rng, arch, line_len, (base_service + i * 2) % B.KINDS.size())
+		var prev_col := base_col
+		var prev_lane := 0
+		var prev_country := -1
+
+		for step in range(1, line_len + 1):
+			var target_col := base_col + step
+			var depth := CampaignProgress.depth_for_sector_step(s, step, line_len + 1, false) if is_campaign else (s * B.BOSS_INTERVAL + step)
+			var country := (base_region + i * 2 + step + rng.randi_range(0, 1)) % B.COUNTRIES.size()
+			if country == prev_country:
+				country = (country + 1) % B.COUNTRIES.size()
+			if step == 1:
+				var guard := 0
+				while _row_has_country(rows[target_col], country) and guard < B.COUNTRIES.size():
+					country = (country + 1) % B.COUNTRIES.size()
+					guard += 1
+			prev_country = country
+			var kind := services[step - 1]
+			var risk := risks[step - 1]
+			var stop := _destination(rng, depth, country, kind, risk, false, false, -1)
+			stop["line_id"] = i
+			stop["line_name"] = line_name
+			stop["line_archetype"] = arch
+			stop["line_len"] = line_len
+			stop["line_step"] = step
+
+			var lane_idx: int = rows[target_col].size()
+			rows[target_col].append(stop)
+			if step == 1:
+				junction_edges.append({"col": target_col, "lane": lane_idx})
+			else:
+				_set_edges(prev_col, prev_lane, [{"col": target_col, "lane": lane_idx}])
+			prev_col = target_col
+			prev_lane = lane_idx
+
+		# Dernière étape de la ligne : convergence unique vers le Boss.
+		_set_edges(prev_col, prev_lane, [{"col": boss_col, "lane": 0}])
+
+	_set_edges(base_col, 0, junction_edges)
 
 
-func _pick_risk_profile(rng: RandomNumberGenerator, count: int, prev_had_prudent: bool, sector_index: int) -> Array[int]:
-	# Empêche de pouvoir enchaîner systématiquement des trajets Prudent tout au long de la campagne.
-	var late := sector_index >= LATE_SECTOR_START
-	if count == 1:
-		var roll := rng.randf()
-		if prev_had_prudent or late:
-			return [1] if roll < 0.6 else [2]
-		return [0] if roll < 0.25 else ([1] if roll < 0.75 else [2])
-	if count == 2:
-		var pool_2: Array = RISK_POOLS_2_HARD if prev_had_prudent else RISK_POOLS_2_STD
-		var pick: Array = pool_2[rng.randi_range(0, pool_2.size() - 1)]
-		if prev_had_prudent and not late and int(pick[0]) == 2 and int(pick[1]) == 2:
-			return [1, 2]
-		return [int(pick[0]), int(pick[1])]
-	var pool_3: Array = RISK_POOLS_3_HARD if prev_had_prudent else RISK_POOLS_3_STD
-	var mp: Array = pool_3[rng.randi_range(0, pool_3.size() - 1)]
-	return [int(mp[0]), int(mp[1]), int(mp[2])]
+func _archetype_for_length(line_len: int) -> String:
+	if line_len <= 3:
+		return "short"
+	if line_len == 4:
+		return "medium"
+	return "long"
+
+
+func _risks_for_line(rng: RandomNumberGenerator, arch: String, sector_index: int) -> Array[int]:
+	var pool: Array = SHORT_RISK_PROFILES if arch == "short" else (MEDIUM_RISK_PROFILES if arch == "medium" else LONG_RISK_PROFILES)
+	var raw: Array = pool[rng.randi_range(0, pool.size() - 1)]
+	var out: Array[int] = []
+	for r in raw:
+		var val := int(r)
+		# Légère montée de tension sur les secteurs avancés (jamais de ligne entièrement Prudent).
+		if sector_index >= 3 and val == 0 and rng.randf() < 0.35:
+			val = 1
+		out.append(val)
+	return out
+
+
+func _services_for_line(rng: RandomNumberGenerator, arch: String, line_len: int, offset: int) -> Array[int]:
+	var out: Array[int] = []
+	for step in range(line_len):
+		out.append((offset + step * 2 + rng.randi_range(0, 1)) % B.KINDS.size())
+	# Identité de services par archétype tout en préservant une grande variété de combinaisons.
+	if arch == "short":
+		# Voie courte : favorise Militaire (3) ou Commerciale (1) / Isolée (5).
+		var fav := 3 if rng.randf() < 0.6 else (1 if rng.randf() < 0.5 else 5)
+		out[rng.randi_range(0, line_len - 1)] = fav
+	elif arch == "medium":
+		# Voie équilibrée : favorise Commerciale (1) ou Industrielle (2).
+		var fav := 1 if rng.randf() < 0.5 else 2
+		out[rng.randi_range(0, line_len - 1)] = fav
+	else:
+		# Voie longue : favorise Maintenance (4) et Commerciale (1) / Industrielle (2).
+		var m_idx := rng.randi_range(0, line_len - 1)
+		out[m_idx] = 4
+		var e_idx := (m_idx + rng.randi_range(1, line_len - 1)) % line_len
+		out[e_idx] = 1 if rng.randf() < 0.5 else 2
+	return out
 
 
 func _row_has_country(row: Array, country: int) -> bool:
@@ -276,68 +271,17 @@ func _set_edges(col: int, lane: int, edge_list: Array) -> void:
 	node["links"] = ids
 
 
-func _add_edge(from_col: int, from_lane: int, to_col: int, to_lane: int) -> void:
-	var node: Dictionary = rows[from_col][from_lane]
-	var edge_list: Array = node.get("edges", []).duplicate()
-	for e in edge_list:
-		if int(e.col) == to_col and int(e.lane) == to_lane:
-			return
-	edge_list.append({"col": to_col, "lane": to_lane})
-	_set_edges(from_col, from_lane, edge_list)
-
-
-func _sort_sector_edges(start_col: int, end_col: int) -> void:
-	for col in range(start_col, end_col):
-		for lane in rows[col].size():
-			var node: Dictionary = rows[col][lane]
-			var edge_list: Array = node.get("edges", []).duplicate()
-			edge_list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-				if int(a.col) != int(b.col):
-					return int(a.col) < int(b.col)
-				return int(a.lane) < int(b.lane)
-			)
-			_set_edges(col, lane, edge_list)
-
-
-func _connect_all(from_col: int, to_col: int) -> void:
-	var to_count: int = rows[to_col].size()
-	for lane in rows[from_col].size():
-		var edge_list := []
-		for j in to_count:
-			edge_list.append({"col": to_col, "lane": j})
-		_set_edges(from_col, lane, edge_list)
-
-
-func _connect_adjacent(from_col: int, to_col: int) -> void:
-	var from_count: int = rows[from_col].size()
-	var to_count: int = rows[to_col].size()
-	for lane in from_count:
-		var edge_list := []
-		for j in to_count:
-			if from_count == 1 or to_count == 1:
-				edge_list.append({"col": to_col, "lane": j})
-			elif to_count == 3 and (j in [lane, lane + 1] if from_count == 2 else absi(lane - j) <= 1):
-				edge_list.append({"col": to_col, "lane": j})
-			elif to_count == 2 and (from_count == 2 or lane == 1 or j == lane / 2):
-				edge_list.append({"col": to_col, "lane": j})
-		_set_edges(from_col, lane, edge_list)
-
-
 func _destination(rng: RandomNumberGenerator, depth: int, country: int, kind: int, risk: int, boss: bool, final_flag := false, boss_idx := -1) -> Dictionary:
 	var final := final_flag if mode == B.CAMPAIGN else false
 	var node := {
 		"country": country, "kind": kind, "risk": risk, "weather": "", "event": "",
 		"sale": B.SALE[risk] * B.SERVICES[kind].get("sale", 1.0),
-		"threat": B.THREAT[risk], "boss": boss, "final": final, "links": [],
+		"threat": B.THREAT[risk], "boss": boss, "final": final, "links": [], "edges": [],
 		"depth": depth, "boss_index": boss_idx,
 	}
-	if mode == B.CAMPAIGN:
-		node["edges"] = []
 	if not final:
 		node["event_ticket"] = Events.draw(rng, depth, _weather_odds(node), B.CLIMATE[country], boss, country)
 		_apply_events(node, depth)
-		if mode == B.SURVIVAL:
-			node.erase("event_ticket")
 	else:
 		_update_metrics(node)
 	return node
@@ -394,17 +338,20 @@ func _update_metrics(node: Dictionary) -> void:
 	node.output = output
 
 
-
 func here() -> Dictionary:
 	return rows[current_col()][int(path.back())]
 
 
 func current_sector() -> int:
-	return CampaignProgress.sector_index_for_col(current_col(), SECTOR_COLS) if mode == B.CAMPAIGN else 0
+	if is_corridor_network():
+		return current_col() / SECTOR_COLS
+	return 0
 
 
 func bosses_defeated_before_here() -> int:
-	return CampaignProgress.bosses_before_col(current_col(), SECTOR_COLS) if mode == B.CAMPAIGN else int((path.size() - 1) / B.BOSS_INTERVAL)
+	if is_corridor_network():
+		return current_col() / SECTOR_COLS
+	return int((path.size() - 1) / B.BOSS_INTERVAL)
 
 
 func local_sector_progress() -> float:
@@ -422,7 +369,7 @@ func current_unlock_rank() -> int:
 func outgoing(col: int, lane: int) -> Array:
 	var node: Dictionary = rows[col][lane]
 	var result := []
-	if is_flexible_campaign() and node.has("edges") and node.edges is Array:
+	if is_corridor_network() and node.has("edges") and node.edges is Array:
 		for i in node.edges.size():
 			var e: Dictionary = node.edges[i]
 			result.append({
@@ -447,14 +394,20 @@ func edge_for_id(col: int, lane: int, edge_id: int) -> Dictionary:
 	return {}
 
 
+func preview_node_at(col: int, lane: int, trip_number: int) -> Dictionary:
+	var copy := (rows[col][lane] as Dictionary).duplicate(true)
+	if mode == B.SURVIVAL:
+		copy["depth"] = maxi(1, trip_number)
+	_apply_events(copy, maxi(1, trip_number))
+	copy.erase("event_ticket")
+	return copy
+
+
 func leg_for_id(edge_id: int) -> Dictionary:
 	var edge := edge_for_id(current_col(), int(path.back()), edge_id)
 	if edge.is_empty():
 		return {}
-	var leg := (rows[int(edge.col)][int(edge.lane)] as Dictionary).duplicate(true)
-	_apply_events(leg, path.size())
-	leg.erase("event_ticket")
-	return leg
+	return preview_node_at(int(edge.col), int(edge.lane), path.size())
 
 
 func choices() -> Array:
@@ -464,11 +417,98 @@ func choices() -> Array:
 	return result
 
 
+## Renvoie la description complète de chaque ligne accessible depuis la position courante
+## (étapes détaillées dans l'ordre + boss au bout du secteur).
+func line_options() -> Array:
+	var result := []
+	var start_col := current_col()
+	var start_lane := int(path.back())
+	var base_trip := path.size()
+	for e in outgoing(start_col, start_lane):
+		var tc := int(e.col)
+		var tl := int(e.lane)
+		var first_node: Dictionary = rows[tc][tl]
+		var stops := []
+		var boss_node := {}
+		var step_offset := 0
+		var c := tc
+		var l := tl
+		var guard := 0
+		while guard < 12:
+			guard += 1
+			var evaluated := preview_node_at(c, l, base_trip + step_offset)
+			evaluated["_col"] = c
+			evaluated["_lane"] = l
+			if bool(evaluated.boss):
+				boss_node = evaluated
+				break
+			stops.append(evaluated)
+			step_offset += 1
+			var next_outs := outgoing(c, l)
+			if next_outs.is_empty():
+				break
+			c = int(next_outs[0].col)
+			l = int(next_outs[0].lane)
+		var line_name := str(first_node.get("line_name", ""))
+		if line_name == "":
+			line_name = "Vers le boss" if not boss_node.is_empty() and stops.is_empty() else ("Voie %d" % (int(e.id) + 1))
+		result.append({
+			"edge_id": int(e.id),
+			"name": line_name,
+			"archetype": str(first_node.get("line_archetype", "medium")),
+			"length": int(first_node.get("line_len", stops.size())),
+			"stops": stops,
+			"boss": boss_node,
+		})
+	return result
+
+
+## État de navigation courant : carrefour, en cours de ligne, ou prêt pour le boss.
+func active_line_info() -> Dictionary:
+	var cur := here()
+	var outs := outgoing(current_col(), int(path.back()))
+	var at_junc := outs.size() > 1
+	var before_b := next_is_boss()
+	var opts := line_options()
+	var rem_stops: Array = opts[0].stops if opts.size() == 1 else []
+	var boss_n: Dictionary = opts[0].boss if not opts.is_empty() else {}
+	var line_name := str(cur.get("line_name", ""))
+	if line_name == "" and opts.size() == 1:
+		line_name = str(opts[0].name)
+	var line_len := int(cur.get("line_len", 0))
+	var line_step := int(cur.get("line_step", 0))
+	return {
+		"at_junction": at_junc,
+		"before_boss": before_b,
+		"on_line": (not at_junc) and (not outs.is_empty()) and (not before_b),
+		"name": line_name,
+		"step": line_step,
+		"length": line_len,
+		"remaining_stops": rem_stops,
+		"boss": boss_n,
+	}
+
+
+## Retourne les bornes de colonnes [start_col, boss_col] du secteur courant (pour affichage propre).
+func current_sector_bounds() -> Vector2i:
+	if not is_corridor_network():
+		return Vector2i(maxi(0, current_col() - 1), mini(rows.size() - 1, current_col() + B.FORECAST))
+	var cur_c := current_col()
+	var s := cur_c / SECTOR_COLS
+	if cur_c == rows.size() - 1 and cur_c > 0:
+		s = maxi(0, s - 1)
+	var start_c := s * SECTOR_COLS
+	var end_c := mini(rows.size() - 1, start_c + SECTOR_COLS)
+	return Vector2i(start_c, end_c)
+
+
 func visit(edge_id: int) -> bool:
 	var edge := edge_for_id(current_col(), int(path.back()), edge_id)
 	if edge.is_empty():
 		return false
 	var destination: Dictionary = rows[int(edge.col)][int(edge.lane)]
+	if mode == B.SURVIVAL:
+		destination["depth"] = path.size()
 	_apply_events(destination, path.size())
 	destination.erase("event_ticket")
 	path.append(int(edge.lane))
@@ -506,8 +546,7 @@ func next_is_boss() -> bool:
 
 
 ## Calcule l'ensemble des nœuds atteignables depuis la position courante en 1..max_steps trajets.
-## Renvoie un dictionnaire "col:lane" -> nombre minimal de trajets pour l'atteindre.
-func visible_reach(max_steps := B.FORECAST) -> Dictionary:
+func visible_reach(max_steps := SECTOR_COLS) -> Dictionary:
 	var dist := {}
 	var queue := [{"col": current_col(), "lane": int(path.back()), "d": 0}]
 	while not queue.is_empty():
@@ -525,7 +564,7 @@ func visible_reach(max_steps := B.FORECAST) -> Dictionary:
 
 
 ## Indique si un boss se trouve dans l'horizon visible de la carte (1..max_steps trajets).
-func visible_boss_horizon(max_steps := B.FORECAST) -> Dictionary:
+func visible_boss_horizon(max_steps := SECTOR_COLS) -> Dictionary:
 	var min_d := 999
 	var max_d := 0
 	var has_final := false
@@ -548,7 +587,7 @@ func visible_boss_horizon(max_steps := B.FORECAST) -> Dictionary:
 				if bool(node.final):
 					has_final = true
 				if boss_idx < 0:
-					boss_idx = int(node.get("boss_index", (tc / B.BOSS_INTERVAL) - 1))
+					boss_idx = int(node.get("boss_index", (tc / SECTOR_COLS) - 1))
 			else:
 				var state_key := "%d:%d:%d" % [tc, tl, nd]
 				if not seen_states.has(state_key):
@@ -591,9 +630,10 @@ static func valid(data: Dictionary) -> bool:
 		return false
 	if not _index(data.level, 3) or not data.rows is Array or not data.path is Array or data.path.is_empty():
 		return false
-	var flexible: bool = data.mode == B.CAMPAIGN and data.rows.size() > 0 and data.rows[0] is Array and data.rows[0].size() > 0 and data.rows[0][0] is Dictionary and data.rows[0][0].has("edges")
-	if flexible:
-		return _valid_flexible_campaign(data)
+	var corridor: bool = data.rows.size() > 0 and data.rows[0] is Array and data.rows[0].size() > 0 and data.rows[0][0] is Dictionary and data.rows[0][0].has("edges")
+	if corridor:
+		return _valid_corridor(data)
+	# Anciennes sauvegardes sans `edges`.
 	if data.rows.size() <= data.path.size() or (data.mode == B.CAMPAIGN and data.rows.size() != B.LENGTH + 1):
 		return false
 	for step in data.rows.size():
@@ -621,24 +661,31 @@ static func valid(data: Dictionary) -> bool:
 	return true
 
 
-static func _valid_flexible_campaign(data: Dictionary) -> bool:
-	var expected_rows := CAMPAIGN_BOSSES * SECTOR_COLS + 1
+static func _valid_corridor(data: Dictionary) -> bool:
 	var rows_arr: Array = data.rows
 	var path_arr: Array = data.path
-	if rows_arr.size() != expected_rows:
-		return false
+	var is_camp: bool = (data.mode == B.CAMPAIGN)
+	var expected_rows := CAMPAIGN_BOSSES * SECTOR_COLS + 1
+	if is_camp:
+		if rows_arr.size() != expected_rows:
+			return false
+	else:
+		if rows_arr.size() < SECTOR_COLS + 1 or (rows_arr.size() - 1) % SECTOR_COLS != 0:
+			return false
+	var row_count := rows_arr.size()
 	var pcols_raw: Variant = data.get("path_cols", [])
 	if not (pcols_raw is Array):
 		return false
 	var pcols: Array = pcols_raw
 	if pcols.size() != path_arr.size():
 		return false
-	for col in range(rows_arr.size()):
+	for col in range(row_count):
 		var row = rows_arr[col]
 		if not row is Array or row.size() not in [1, 2, 3]:
 			return false
 		var is_boss_col: bool = col > 0 and col % SECTOR_COLS == 0
-		var is_final_col: bool = col == expected_rows - 1
+		var is_last_col: bool = col == row_count - 1
+		var is_final_col: bool = is_camp and is_last_col
 		if is_boss_col and row.size() != 1:
 			return false
 		var next_boss_col: int = ((col / SECTOR_COLS) + 1) * SECTOR_COLS
@@ -647,27 +694,29 @@ static func _valid_flexible_campaign(data: Dictionary) -> bool:
 				return false
 			if not node.links is Array or not node.edges is Array or node.links.size() != node.edges.size():
 				return false
+			for k in range(node.links.size()):
+				if not _index(node.links[k], node.edges.size()) or int(node.links[k]) != k:
+					return false
 			if not _index(node.kind, B.KINDS.size()) or not _index(node.country, B.COUNTRIES.size()):
 				return false
 			if bool(node.boss) != is_boss_col or bool(node.final) != is_final_col:
 				return false
 			if col > 0 and not node.has_all(["duration", "weather", "event", "output", "threat", "risk"]):
 				return false
-			if node.edges.is_empty() != is_final_col:
+			if node.edges.is_empty() != is_last_col:
 				return false
 			for e in node.edges:
 				if not e is Dictionary or not e.has_all(["col", "lane"]):
 					return false
-				if not _index(e.col, expected_rows):
+				if not _index(e.col, row_count):
 					return false
 				var tc := int(e.col)
-				# Impossible de reculer ni de sauter par-dessus un boss obligatoire.
 				if tc <= col or tc > next_boss_col:
 					return false
 				if not _index(e.lane, rows_arr[tc].size()):
 					return false
 	for i in range(path_arr.size()):
-		if not _index(pcols[i], expected_rows):
+		if not _index(pcols[i], row_count):
 			return false
 		var c := int(pcols[i])
 		var l: Variant = path_arr[i]
@@ -695,7 +744,6 @@ func restore(data: Dictionary) -> void:
 	weather_odds_mult = maxf(0.0, float(data.get("weather_odds_mult", 1.0)))
 	rows = data.rows
 	path = data.path
-	# Les nombres JSON sont relus en flottants ; les anciens champs express/detour sont ignorés proprement.
 	for col in rows.size():
 		for node in rows[col]:
 			if node.has("event_ticket"):
@@ -707,7 +755,7 @@ func restore(data: Dictionary) -> void:
 				var local_step := col % SECTOR_COLS
 				var is_b := bool(node.get("boss", false))
 				node["depth"] = CampaignProgress.depth_for_sector_step(s, SECTOR_COLS if is_b else local_step, SECTOR_COLS, is_b)
-			for field in ["country", "kind", "risk", "duration", "depth", "boss_index"]:
+			for field in ["country", "kind", "risk", "duration", "depth", "boss_index", "line_id", "line_len", "line_step"]:
 				if node.has(field):
 					node[field] = int(node[field])
 			node.links = node.links.map(func(v): return int(v))

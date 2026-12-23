@@ -125,7 +125,6 @@ const FIRST_HIVE_DEPTH := 10
 const SURVIVAL_WAGON_PRICE := 1400.0
 const SURVIVAL_BOSS_REWARD := 900
 const SURVIVAL_REWARD_STEP := 200
-const SURVIVAL_BOSS_HEAL_RATIO := 0.35
 const SURVIVAL_LOCO_REPAIR_MULT := 0.85
 const SURVIVAL_LOCO_REPAIR_DELAY := 1.5
 const SURVIVAL_BASE_HP := 0.92
@@ -197,11 +196,11 @@ static func signature() -> int:
 		PHASES,MODULE_SHARE,EVENT_ODDS,EVENTS,REPAIR_DELAY,enemy(LENGTH,1,1.0,true,true)]
 	for n in [1,10,20,40,80]:
 		values.append([enemy(n,1,1.0,false),enemy(n,1,1.0,true),wave(n),interval(n,1,1.0),severity(n,1)])
-	values.append([SURVIVAL_VERSION, FIRST_HIVE_DEPTH, SURVIVAL_WAGON_PRICE, SURVIVAL_BOSS_REWARD, SURVIVAL_REWARD_STEP, SURVIVAL_BOSS_HEAL_RATIO])
+	values.append([SURVIVAL_VERSION, FIRST_HIVE_DEPTH, SURVIVAL_WAGON_PRICE, SURVIVAL_BOSS_REWARD, SURVIVAL_REWARD_STEP])
 	for n in [3,4,5,10,15,20]:
 		values.append([survival_wave(n),survival_escort(n),survival_spacing(n,false),survival_spacing(n,true),survival_boss_health(n),survival_enemy(n,1.0,false),survival_enemy(n,1.0,true)])
 	return hash(JSON.stringify(values))
 
 static func is_standard() -> bool:
-	return signature() == 1767743668
+	return signature() == 1639115010
 

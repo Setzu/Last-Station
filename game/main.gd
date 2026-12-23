@@ -128,6 +128,7 @@ var stats := preload("res://game/run_stats.gd").new()
 var leg := {}
 var chosen_lane := -1
 var planned_lane := -1
+var random_line_chosen := false
 var random_campaign_eligible := true
 var _departing_guard := false
 var destination_hint_button: Button
@@ -438,7 +439,7 @@ func _process(delta: float) -> void:
 	if passing_convoy.visible:
 		passing_convoy.advance(delta, night.darkness, _convoy_reward())
 	if leg.boss and not boss_defeated:
-		var boss_trigger := Rules.FINAL_LEAD if leg.final else maxf(Rules.BOSS_LEAD, trip_duration * Rules.BOSS_LEAD_RATIO)
+		var boss_trigger := _boss_trigger_remaining()
 		if not boss_spawned and time_left - delta <= boss_trigger:
 			_spawn_boss()
 		if is_instance_valid(boss):
@@ -457,6 +458,7 @@ func _process(delta: float) -> void:
 		station_reached = true
 		passing_convoy.hide()
 		planned_lane = -1
+		random_line_chosen = false
 		_departing_guard = false
 		power_manager.on_arrive_station()
 		_sync_legacy_overload_vars()
@@ -645,10 +647,10 @@ func _update_counter() -> void:
 		counter.tooltip_text = "Ressources stockées / capacité totale (locomotive + wagons fonctionnels). Production uniquement en trajet."
 
 
-func _trip_progress_ratio() -> float:
+func _progress_ratio_at_remaining(remaining: float) -> float:
 	if trip_duration <= 0.001:
 		return 1.0
-	var elapsed := clampf(trip_duration - time_left, 0.0, trip_duration)
+	var elapsed := clampf(trip_duration - remaining, 0.0, trip_duration)
 	if breakdown_duration > 0.0:
 		var moving_total := maxf(0.001, trip_duration - breakdown_duration)
 		var stop_at := moving_total * 0.5
@@ -659,9 +661,16 @@ func _trip_progress_ratio() -> float:
 	return clampf(elapsed / trip_duration, 0.0, 1.0)
 
 
+func _trip_progress_ratio() -> float:
+	return _progress_ratio_at_remaining(time_left)
+
+
+func _boss_trigger_remaining() -> float:
+	return Rules.FINAL_LEAD if bool(leg.get("final", false)) else maxf(Rules.BOSS_LEAD, trip_duration * Rules.BOSS_LEAD_RATIO)
+
+
 func _boss_marker_ratio() -> float:
-	var moving_total := maxf(1.0, trip_duration - breakdown_duration)
-	return clampf(1.0 - (STATION_APPROACH / moving_total), 0.25, 0.94)
+	return clampf(_progress_ratio_at_remaining(_boss_trigger_remaining()), 0.1, 0.94)
 
 
 func _layout_center_hud() -> void:
@@ -738,9 +747,17 @@ func _progress() -> String:
 	return "TRAJET %d" % station_number if network.mode == Rules.CAMPAIGN else "SURVIE   •   TRAJET %d" % station_number
 
 
+func _needs_junction_choice() -> bool:
+	return station_reached and not ended and network.is_at_junction() and not survival_config.manual_route_disabled() and not random_line_chosen and (planned_lane < 0 or not network.here().links.has(planned_lane))
+
+
 func _departure_name() -> String:
+	if _needs_junction_choice():
+		return "Choisir une ligne"
 	if network.mode == Rules.CAMPAIGN and network.next_is_final():
-		return "Dernier départ"
+		return "Affronter La Citadelle"
+	if network.next_is_boss():
+		return "Affronter le boss"
 	return "Commencer le périple" if station_number == 1 else "Repartir"
 
 
@@ -748,8 +765,8 @@ func _warning() -> String:
 	if network.mode == Rules.CAMPAIGN and network.next_is_final():
 		return "DERNIER TRAJET  •  La Citadelle vous attend"
 	if network.next_is_boss():
-		return "Boss obligatoire sur ce trajet"
-	var horizon := network.visible_boss_horizon(Rules.FORECAST)
+		return "Boss sur le prochain trajet"
+	var horizon := network.visible_boss_horizon(network.SECTOR_COLS)
 	if bool(horizon.get("found", false)):
 		var min_s := int(horizon.get("min_steps", 0))
 		var max_s := int(horizon.get("max_steps", 0))
@@ -1697,6 +1714,9 @@ func _on_pause_to_menu() -> void:
 func _on_restart_pressed() -> void:
 	if not station_reached or ended or _departing_guard:
 		return
+	if _needs_junction_choice():
+		_open_world_map()
+		return
 	_close_convoy_drawer(true)
 	_close_power_drawer(true)
 	var warnings: Array[String] = []
@@ -1739,12 +1759,28 @@ func _on_destination_selected(lane: int) -> void:
 	var links: Array = network.here().links
 	if lane < 0:
 		planned_lane = -1
+		random_line_chosen = true
 	elif links.has(lane):
 		# Toute sélection manuelle lorsqu'un choix existe invalide définitivement le succès.
 		if links.size() > 1:
 			random_campaign_eligible = false
 		planned_lane = lane
+		random_line_chosen = false
 	_update_destination_hint()
+	if is_instance_valid(restart_button):
+		restart_button.text = _departure_name()
+	_save_game()
+
+
+func _on_random_line_selected() -> void:
+	if not station_reached or ended or survival_config.manual_route_disabled():
+		return
+	# Sélectionne le mode « Ligne aléatoire » sans lancer la locomotive (préserve « Au gré des rails »).
+	planned_lane = -1
+	random_line_chosen = true
+	_update_destination_hint()
+	if is_instance_valid(restart_button):
+		restart_button.text = _departure_name()
 	_save_game()
 
 func _request_departure(lane: int) -> void:
@@ -1762,6 +1798,7 @@ func _select_destination(lane: int) -> void:
 		return
 	chosen_lane = lane
 	planned_lane = -1
+	random_line_chosen = false
 	var next_leg: Dictionary = network.leg_for_id(lane)
 	if bool(next_leg.get("boss", false)):
 		sound_manager.play_effect("game_effect_variant_3.wav")
@@ -1997,7 +2034,6 @@ func _buy_wagon(kind: String) -> void:
 	else:
 		wagon.upgrade_cost = Wagon.BASE_PRODUCTION_UPGRADE_COST
 	if kind == "defense":
-		wagon.upgrade_cost = Wagon.BASE_ARMOR_COST
 		wagon.max_hp = 200
 		wagon.hp = 200
 		wagon.armor_level = 3
@@ -2354,15 +2390,44 @@ func _update_travel_info() -> void:
 func _update_destination_hint() -> void:
 	if not is_instance_valid(destination_hint_button):
 		return
+	var links: Array = network.here().links
 	if survival_config.manual_route_disabled():
-		destination_hint_button.text = "Destination aléatoire (handicap)"
+		if network.is_at_junction():
+			destination_hint_button.text = "Ligne aléatoire (handicap)"
+			destination_hint_button.add_theme_color_override("font_color", UI.GOLD)
+		elif network.next_is_boss() and not links.is_empty():
+			var bn: Dictionary = network.leg_for_id(int(links[0]))
+			var bname: String = Rules.BOSS_NAMES[Rules.boss_for(bn, station_number)]
+			destination_hint_button.text = "Boss · %s · %s" % [bname, _route_display(Rules.COUNTRIES[int(bn.country)])]
+			destination_hint_button.add_theme_color_override("font_color", Color("ffb38e"))
+		elif not links.is_empty():
+			var nn: Dictionary = network.leg_for_id(int(links[0]))
+			destination_hint_button.text = "%s (%d/%d) · %s" % [str(nn.get("line_name", "Ligne")), int(nn.get("line_step", 1)), int(nn.get("line_len", 3)), _route_display(Rules.COUNTRIES[int(nn.country)])]
+			destination_hint_button.add_theme_color_override("font_color", Color("dce7e4"))
+		else:
+			destination_hint_button.text = "Ligne aléatoire (handicap)"
+			destination_hint_button.add_theme_color_override("font_color", UI.GOLD)
+	elif _needs_junction_choice():
+		destination_hint_button.text = "Carrefour · %d lignes disponibles" % links.size()
 		destination_hint_button.add_theme_color_override("font_color", UI.GOLD)
-	elif planned_lane >= 0 and network.here().links.has(planned_lane):
+	elif network.is_at_junction() and random_line_chosen:
+		destination_hint_button.text = "Ligne aléatoire (%d choix)" % links.size()
+		destination_hint_button.add_theme_color_override("font_color", UI.GOLD)
+	elif network.is_at_junction() and planned_lane >= 0 and links.has(planned_lane):
 		var next_node: Dictionary = network.leg_for_id(planned_lane)
-		destination_hint_button.text = "%s · Gare %s" % [_route_display(Rules.COUNTRIES[next_node.country]), Rules.KINDS[next_node.kind].to_lower()]
+		destination_hint_button.text = "%s (1/%d) · %s" % [str(next_node.get("line_name", "Ligne")), int(next_node.get("line_len", 3)), _route_display(Rules.COUNTRIES[int(next_node.country)])]
 		destination_hint_button.add_theme_color_override("font_color", UI.GOLD)
+	elif network.next_is_boss() and not links.is_empty():
+		var b_node: Dictionary = network.leg_for_id(int(links[0]))
+		var b_name: String = Rules.BOSS_NAMES[Rules.boss_for(b_node, station_number)]
+		destination_hint_button.text = "Boss · %s · %s" % [b_name, _route_display(Rules.COUNTRIES[int(b_node.country)])]
+		destination_hint_button.add_theme_color_override("font_color", Color("ffb38e"))
+	elif not links.is_empty():
+		var step_node: Dictionary = network.leg_for_id(int(links[0]))
+		destination_hint_button.text = "%s (%d/%d) · %s" % [str(step_node.get("line_name", "Ligne")), int(step_node.get("line_step", 1)), int(step_node.get("line_len", 3)), _route_display(Rules.COUNTRIES[int(step_node.country)])]
+		destination_hint_button.add_theme_color_override("font_color", Color("dce7e4"))
 	else:
-		destination_hint_button.text = "Destination aléatoire"
+		destination_hint_button.text = "Destination"
 		destination_hint_button.add_theme_color_override("font_color", Color("dce7e4"))
 
 func _on_drone_defeated() -> void:
@@ -2950,29 +3015,6 @@ func _boss_defeated() -> void:
 	stats.data.earned += reward
 	money += reward
 	_update_money()
-	if _is_survival_run() and locomotive_hp > 0:
-		# Récupération d'urgence après un boss en Survie (+25 % PV et remise en ligne des épaves).
-		var loco_patch := maxi(1, roundi(float(locomotive_max_hp) * Rules.SURVIVAL_BOSS_HEAL_RATIO))
-		var loco_gained := mini(locomotive_max_hp - locomotive_hp, loco_patch)
-		locomotive_hp += loco_gained
-		_refresh_locomotive_bar()
-		if loco_gained > 0 and is_instance_valid(power_fx):
-			power_fx.spawn_repair_burst(locomotive.global_position + Vector2(45.0, -6.0), loco_gained)
-		var revived_any := false
-		for w in wagons:
-			var was_destroyed := w.is_destroyed()
-			var w_patch := maxi(1, roundi(float(w.max_hp) * Rules.SURVIVAL_BOSS_HEAL_RATIO))
-			var w_gained := mini(w.max_hp - w.hp, w_patch)
-			w.hp += w_gained
-			if was_destroyed and w.hp > 0:
-				revived_any = true
-			if wagon_views.has(w.id):
-				wagon_views[w.id].refresh()
-				if w_gained > 0 and is_instance_valid(power_fx):
-					power_fx.spawn_repair_burst(wagon_views[w.id].to_global(Vector2(55.0, 26.0)), w_gained)
-		if revived_any:
-			_set_wagon_turrets_shooting(not station_reached)
-			_update_counter()
 	_on_drone_defeated()
 	Achievements.record({"boss_" + str(boss_kind): 1}, {"bosses": 1})
 	sound_manager.play_effect("boss_explosion.mp3")
@@ -3108,7 +3150,7 @@ func _setup_world_map() -> void:
 	map_dialog.get_ok_button().text = "Fermer"
 	map_dialog.add_child(map_content)
 	map_content.destination_selected.connect(_on_destination_selected)
-	map_content.depart.connect(_request_departure)
+	map_content.random_line_selected.connect(_on_random_line_selected)
 	power_bar = PowerBar.new()
 	power_bar.position = Vector2(218, 660)
 	add_child(power_bar)

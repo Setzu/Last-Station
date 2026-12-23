@@ -12,7 +12,7 @@ const LOCOMOTIVE_NATIVE_PRODUCTION := 0.5
 
 # Plafonds standards (nombre d'achats possibles, hors niveau initial 1).
 const WAGON_ROLE_CAP := 10
-const WAGON_ROLE_CAPS := {"defense": 4} # Défense : 20 % base + 4 × 10 % = 60 % max (plafond absolu).
+const WAGON_ROLE_CAPS := {"defense": 10} # Défense : 20 % base + 10 × 4 % = 60 % max (plafond absolu).
 const WAGON_HP_CAP := 10
 const WAGON_ARMOR_CAP := 5
 const DEFENSE_WAGON_ARMOR_CAP := 0 # Le wagon de défense utilise exclusivement son blindage intégré.

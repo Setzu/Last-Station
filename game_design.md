@@ -44,10 +44,10 @@ Piliers du jeu :
 
 ### 3.1 Campagne
 - Objectif : traverser le réseau ferroviaire embranché jusqu'à la gare finale et vaincre **La Citadelle** (`leg.final and boss_defeated` — aucune condition de victoire ne dépend d'un numéro de trajet fixe).
-- Structure du réseau (`game/rail_network.gd`) : **8 secteurs** fermés chacun par un boss obligatoire (`CAMPAIGN_BOSSES := 8`), générés en **DAG déterministe** à partir de la seed selon **4 topologies paramétrables** (`TOPOLOGY_COUNTS`).
-  - Sur **1 000 seeds** : longueur minimale **`32`** trajets, maximale **`48`**, moyenne aléatoire **`44,29`** (courbe en cloche centrée sur 44–45).
-  - Aucune mécanique de raccourci, détour, voie express ou compteur d'étape artificielle.
-  - Répartition des risques (`RISK_POOLS_*`) garantissant **`0 / 1 000`** parcours entièrement *Prudent*.
+- Structure du réseau (`game/rail_network.gd`) : **8 secteurs** fermés chacun par un **boss obligatoire** (`CAMPAIGN_BOSSES := 8`), structurés en **carrefours → lignes complètes → boss**.
+  - À chaque carrefour (départ + après chaque boss vaincu), **2 ou 3 lignes ferroviaires indépendantes** (`3` max) sont proposées, chacune composée de **`3` à `5` trajets** consécutifs convergeant tous vers le **boss** en bout de secteur.
+  - Les lignes portent un nom et un profil d'archétype distincts (*Voie Express / Ligne de Front* courte à 3 trajets, *Route Marchande / Axe Industriel* équilibrée à 4 trajets, *Grand Détour / Voie des Ateliers* longue à 5 trajets), garantissant `0 / 1 000` parcours entièrement *Prudent*.
+  - Longueur totale d'une Campagne : entre **`32`** (`8 × 4`) et **`48`** (`8 × 6`) trajets (~40 en moyenne), sans micro-choix répétitif entre les gares d'une même ligne.
 - **Référentiel de progression dédié (`game/campaign_progress.gd`)** : dissocie entièrement la puissance ennemie, la durée, la rampe *Difficile*, les récompenses de boss et les déblocages du simple nombre réel de trajets :
   - Chaque nœud reçoit une **profondeur canonique monotone (`0..40`)** calculée selon son secteur et sa position locale.
   - Tous les boss d'un même secteur ont exactement la même profondeur (`5, 10, 15, 20, 25, 30, 35, 40`), garantissant une variance de puissance nulle (`0`) entre branches courtes et longues.
@@ -67,7 +67,7 @@ Piliers du jeu :
 - Mode **sans fin** doté d'une **difficulté dédiée unique** (distincte des difficultés Campagne *Facile / Normal / Difficile*), conçue pour garantir l'équité compétitive et rendre le défi extrême à 12 handicaps jouable sans être mathématiquement impossible.
 - **Courbe dédiée Survie (`core/balance.gd`)** :
   - Capital de départ : `600 $` ; base ennemis dédiée (`SURVIVAL_BASE_HP := 0,92`, `SURVIVAL_BASE_DMG := 0,88`, `SURVIVAL_BASE_SPACING := 1,18`), tailles de vagues lissées (`survival_wave` : `1` aux trajets 1–3, `2` aux trajets 4–8, `3` aux trajets 9–13, etc.), introduction progressive des blindés (`16 %` T4 → `26 %` T5 → `32 %` T6–7 → `42 %` T8+) et lourds (`12 %` T7 → `18 %` T8+), puis montée infinie (`+3,2 % / trajet` après le trajet 14).
-  - Économie & survie dédiées : prix de base d'un nouveau wagon `1 400 $` (contre `2 500 $` en Campagne), prime de boss `900 $ + 200 $ × trajet`, **récupération de terrain** après chaque boss vaincu (`+35 % PV max` sur la locomotive et tous les wagons, remettant en ligne les épaves), et capacité étendue du **wagon de réparation** (soin prioritaire de la locomotive sous `75 % PV` à `×0,85` après `1,5 s` sans impact, puis wagons vivants endommagés, puis fin de locomotive — ne répare jamais un wagon détruit).
+  - Économie & survie dédiées : prix de base d'un nouveau wagon `1 400 $` (contre `2 500 $` en Campagne), prime de boss `900 $ + 200 $ × trajet`, et capacité étendue du **wagon de réparation** (soin prioritaire de la locomotive sous `75 % PV` à `×0,85` après `1,5 s` sans impact, puis wagons vivants endommagés, puis fin de locomotive — ne répare jamais un wagon détruit).
 - Avant le lancement uniquement, le joueur peut activer librement **12 handicaps facultatifs et cumulables** (verrouillés dès le départ de la partie) :
 
 | Handicap | Effet principal | Bonus de score |
@@ -120,7 +120,7 @@ Prix d'achat du wagon suivant : `ceil(2 500 × 1,4^(nb_wagons - 2))` en Campagne
 | :--- | :---: | :---: | :---: | :--- | :---: |
 | **Production** | `100` | Niv. 1 (`0 %`) | `1` | `1,00 res/s` → `7,25 res/s` (rendements décroissants) | `150 $` |
 | **Stockage** | `100` | Niv. 1 (`0 %`) | `1` | `100` → `500` places (rendements décroissants) | `150 $` |
-| **Défense** | `200` | Niv. 3 (`20 %`) | `2` (`T1`, `T2`) | **Blindage intégré** : `+10` pts par upgrade (`4` niveaux max → `60 %`, remplace le blindage générique) | `200 $` |
+| **Défense** | `200` | Niv. 3 (`20 %`) | `2` (`T1`, `T2`) | **Blindage intégré** : `+4` pts par upgrade (`10` niveaux max → `60 %`, remplace le blindage générique) | `150 $` |
 | **Réparation** | `100` | Niv. 1 (`0 %`) | `1` | Répare `1` cible vivante à la fois après `3 s` sans impact (`1` à `5 PV/s` en Campagne ; en Survie, soigne aussi la locomotive, mais jamais un wagon détruit) | `150 $` |
 | **Énergie** | `100` | Niv. 1 (`0 %`) | `1` | `+10 %` cadence des tourelles adjacentes (`+5 pts` par upgrade) | `150 $` |
 | **Raffinage** | `100` | Niv. 1 (`0 %`) | `1` | `+0,50` → `+3,60 $/res` (cumul dégressif `[100 %, 55 %, 30 %]`) | `300 $` |
@@ -182,7 +182,7 @@ Chaque wagon et la locomotive disposent de **compteurs indépendants** pour chaq
 | Fonction principale d'un wagon | `10` | Niveau général max `11` |
 | PV maximum d'un wagon | `10` | `+25 PV` par achat |
 | Blindage d'un wagon standard | `5` | Plafond absolu **`50 %`** |
-| Blindage intégré d'un wagon de défense | `4` | Démarre à `20 %`, `+10 %` par achat, plafond absolu **`60 %`** |
+| Blindage intégré d'un wagon de défense | `10` | Démarre à `20 %`, `+4 %` par achat, plafond absolu **`60 %`** |
 | PV maximum de la locomotive | `15` | `+25 PV` par achat |
 | Blindage de la locomotive | `5` | Plafond absolu **`50 %`** |
 | Tourelle — dégâts / portée | `10` chacun | Paliers de maîtrise infinis en Survie |
@@ -237,10 +237,10 @@ Chaque wagon et la locomotive disposent de **compteurs indépendants** pour chaq
 
 ## 9. Réseau ferroviaire, biomes, météo & aléas
 
-### 9.1 Planification et départ
-- Le bouton **Itinéraire** (en bas à gauche) permet de consulter le réseau, comparer les cartes de destination et choisir manuellement un chemin (ou cliquer sur *Laisser le hasard décider*).
-- À chaque arrivée en station, aucune destination n'est présélectionnée : cliquer directement sur **Repartir** effectue un tirage équiprobable parmi les sorties accessibles (sans jamais contourner les contraintes du réseau).
-- Un bandeau cliquable au-dessus de **Repartir** affiche en permanence `Destination aléatoire` ou `<Pays> · <Type de gare>`.
+### 9.1 Planification par lignes & départ anti-oubli (`ui/route_map.gd`, `game/main.gd`)
+- **Carrefours d'aiguillage** (départ et après chaque boss vaincu, en Campagne comme en Survie) : le joueur clique sur une gare, une pastille de ligne ou directement sur le rail reliant les destinations pour inspecter et sélectionner l'une des **2 ou 3 lignes** (`3` à `5` trajets chacune). La zone inférieure affiche uniquement le détail complet de la ligne sélectionnée (ou un encart **« Itinéraire aléatoire »** si aucune ligne n'est sélectionnée).
+- **Système anti-oubli & départ unique** : seul le bouton principal de départ en gare fait démarrer la locomotive (jamais la carte d'itinéraire ni le bouton *« Ligne aléatoire »*). À un carrefour, tant qu'aucune ligne ni le mode *Ligne aléatoire* n'est validé, le bouton de départ affiche **« Choisir une ligne »** et ouvre directement l'aiguillage (sauf sous le handicap *Au gré des rails*, qui tire automatiquement une ligne au hasard). Sélectionner *« Ligne aléatoire »* préserve l'éligibilité au succès *Au gré des rails* en Campagne.
+- **Navigation fluide en cours de ligne** : une fois engagé sur une ligne, les étapes s'enchaînent directement au clic sur **Repartir** sans redemander de choix à chaque gare ; le bandeau indique `<Nom de la ligne> (<étape>/<total>) · <Pays>`, puis bascule sur **« Affronter le boss »** à la dernière gare avant le boss. Le bouton **Itinéraire** reste consultable à tout moment pour visualiser les étapes restantes de la ligne.
 
 ### 9.2 Les 7 biomes & pays
 | Clé interne | Pays affiché | Climat dominant |
@@ -291,7 +291,7 @@ Chaque wagon et la locomotive disposent de **compteurs indépendants** pour chaq
 - **Apparition avancée** :
   - Boss standards : lorsque le temps restant atteint `max(42 s, 65 % de la durée du trajet)` (`18 s` sur un trajet de `60 s`, `31,5 s` sur `90 s`, `42 s` sur `120 s`, `52,5 s` sur `150 s`).
   - La Citadelle (`180 s`) : `FINAL_LEAD := 95 s` restants (apparition à **`85 s`**).
-- **Récompense** : `500 $ + 100 $ × palier` en Campagne ; `900 $ + 200 $ × trajet` + récupération de terrain (`+35 % PV max` sur tout le convoi et remise en ligne des épaves) en Survie.
+- **Récompense** : `500 $ + 100 $ × palier` en Campagne ; `900 $ + 200 $ × trajet` en Survie (argent uniquement).
 - **Rotation des 8 boss** :
 
 | ID | Nom | Spécificité mécanique |

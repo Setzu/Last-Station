@@ -280,9 +280,10 @@ func endless():
 	await scene_changed
 	var g=current_scene
 	g.set_process(false)
-	for n in 39:
+	while g.network.path.size() < 40 or not g.network.next_is_boss():
 		g.network.visit(g.network.here().links[0])
-	g.station_number=40
+	var before_boss_station: int = g.network.path.size()
+	g.station_number=before_boss_station
 	g._select_destination(0)
 	g.time_left=10
 	g._process(0.1)
@@ -292,7 +293,7 @@ func endless():
 	g.boss.take_damage(999999,0)
 	g.time_left=0.01
 	g._process(0.02)
-	assert(g.station_number==41 and not g.ended and not g.network.choices().is_empty())
+	assert(g.station_number==before_boss_station+1 and g.station_number>=41 and not g.ended and not g.network.choices().is_empty())
 	g.summary_dialog.hide()
 	g._select_destination(g.network.here().links[0])
 	assert(g.trip_duration<=180)

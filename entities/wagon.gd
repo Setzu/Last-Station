@@ -40,6 +40,7 @@ const REPAIR_COST_PER_HP := 2
 ## Blindage : le niveau 1 n'offre aucune réduction de dégâts ;
 ## chaque niveau supérieur ajoute 10 %, jusqu'à 50 % au niveau maximum.
 const ARMOR_REDUCTION_PER_LEVEL := 0.10
+const DEFENSE_ARMOR_PER_ROLE_LEVEL := 0.04 # 10 niveaux × 4 % = +40 % (20 % base -> 60 % max).
 const MAX_ARMOR_LEVEL := 6
 ## Coût du premier achat de blindage (pièces).
 const BASE_ARMOR_COST := 200
@@ -159,7 +160,7 @@ func max_hp_at(upgrades: int) -> int:
 func armor_reduction_at(p_armor_level: int, p_role_upgrades: int) -> float:
 	var cap := UpgradeConfig.wagon_max_armor_reduction(type)
 	var base := float(maxi(0, p_armor_level - 1)) * ARMOR_REDUCTION_PER_LEVEL
-	var defense_bonus := (ARMOR_REDUCTION_PER_LEVEL * float(maxi(0, p_role_upgrades))) if type == "defense" else 0.0
+	var defense_bonus := (DEFENSE_ARMOR_PER_ROLE_LEVEL * float(maxi(0, p_role_upgrades))) if type == "defense" else 0.0
 	return minf(base + defense_bonus, cap)
 
 
@@ -287,7 +288,7 @@ func stats_text(include_hp := true) -> String:
 		TYPE_STORAGE:
 			base = "Capacité : %d ressources" % storage_capacity()
 	if type == "defense":
-		base = "Blindage renforcé (+10 points/niveau, max. 60 %)"
+		base = "Blindage renforcé (+4 points/niveau, max. 60 %)"
 	elif type == "reparation":
 		base = "Réparation : %s PV/s" % str(repair_rate_at(effective_role_upgrades()))
 	elif type == "energie":
@@ -392,7 +393,7 @@ static func role_description(kind: String) -> String:
 	match kind:
 		"production": return "Produit des ressources uniquement pendant les trajets (rendements décroissants jusqu'à 7,25 res/s en Campagne)."
 		"stockage": return "Augmente la capacité de stockage du train (de 100 à 500 places en Campagne)."
-		"defense": return "Wagon renforcé : 200 PV et 20 % de blindage à l'achat, deux tourelles et +10 points de blindage par niveau (max. 60 %)."
+		"defense": return "Wagon renforcé : 200 PV et 20 % de blindage à l'achat, deux tourelles et +4 points de blindage par niveau (10 niveaux, max. 60 %)."
 		"reparation": return "Répare un wagon à la fois après 3 s sans impact sur ce wagon. De 1 à 5 PV/s en Campagne."
 		"energie": return "Accélère les tourelles adjacentes de 10 % au départ, puis de 5 points par amélioration standard."
 		"raffinage": return "Augmente le prix de vente (+0,50 $/res au départ, jusqu'à +3,60 $/res en Campagne ; cumul dégressif sur plusieurs wagons)."

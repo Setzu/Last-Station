@@ -26,7 +26,7 @@ var _loco_tex: Texture2D
 var progress := 0.0
 var breakdown := false
 var has_boss := false
-var boss_ratio := 0.85
+var boss_ratio := 0.35
 var boss_active := false
 var boss_defeated := false
 var _clock := 0.0
@@ -87,9 +87,9 @@ func _draw() -> void:
 	# 4. Pancarte de gare illustrée avec lanterne à droite
 	_draw_destination_sign(track_right)
 
-	# 5. Médaillon de rencontre de boss sur la voie (le cas échéant)
+	# 5. Médaillon de rencontre de boss sur la voie (calé exactement sur la course de la locomotive)
 	if has_boss:
-		_draw_boss_marker(rail_left + rail_w * boss_ratio)
+		_draw_boss_marker(lerpf(rail_left + 12.0, rail_right - 10.0, boss_ratio))
 
 	# 6. Petite locomotive de profil roulant sur la barre
 	var loco_x := lerpf(rail_left + 12.0, rail_right - 10.0, progress)

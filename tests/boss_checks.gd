@@ -57,8 +57,10 @@ func _run():
 			var leg=g.network.leg_for_id(lane)
 			assert(B.boss_for(leg,g.station_number)==expected)
 			if mode==B.SURVIVAL:
-				leg.boss_index=-1
-				assert(B.boss_for(leg,g.station_number)==expected)
+				var legacy_leg=leg.duplicate()
+				legacy_leg.boss_index=-1
+				legacy_leg.depth=(int(leg.boss_index)+1)*B.BOSS_INTERVAL
+				assert(B.boss_for(legacy_leg,legacy_leg.depth)==expected)
 			g._select_destination(lane)
 			g.station_root.hide()
 			g.time_left=20
