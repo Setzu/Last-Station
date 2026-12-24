@@ -298,19 +298,31 @@ func _apply_events(node: Dictionary, trip: int) -> void:
 		node.event = effects[1]
 	elif not node.final:
 		# Offres des anciennes sauvegardes : ne jamais relancer le tirage.
+		var changed := false
+
+		if not Events.boss_event_allowed(node.boss, node.event):
+			node.event = ""
+			changed = true
+
 		var effects := []
 		for key in [node.weather, node.event]:
 			if key != "":
 				effects.append(key)
-		if Events.eligible(trip, effects):
+
+		if not Events.eligible(trip, effects):
+			node.event = ""
+			if trip < Events.FIRST_TRIP:
+				node.weather = ""
+			changed = true
+
+		if not changed:
 			return
-		node.event = ""
+
 		if not node.has("depth"):
 			node.depth = trip
-		if trip < Events.FIRST_TRIP:
-			node.weather = ""
 	else:
 		return
+
 	_update_metrics(node)
 
 

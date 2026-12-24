@@ -38,6 +38,8 @@ static func eligible(trip: int, effects: Array) -> bool:
 			return false
 	return true
 
+static func boss_event_allowed(boss: bool, event: String) -> bool:
+	return not boss or event not in ["peace", "ambush"]
 
 # Les tirages sont conservés pour une bifurcation qui peut être atteinte
 # après des nombres de trajets différents. Aucune relance lors de la consultation.
@@ -53,7 +55,7 @@ static func draw(rng: RandomNumberGenerator, depth: int, odds: float, climate: S
 	var event := ""
 	if roll < B.EVENT_ODDS:
 		event = B.EVENTS[rng.randi_range(0, B.EVENTS.size() - 1)]
-		if boss and event == "peace":
+		if not boss_event_allowed(boss, event):
 			event = ""
 	return [weather, event, int(roll * ROLL_SCALE)]
 
@@ -63,6 +65,8 @@ static func select(trip: int, ticket: Array, odds: float, climate: String, boss:
 		return ["", ""]
 	var weather: String = ticket[0]
 	var event: String = ticket[1]
+	if not boss_event_allowed(boss, event):
+		event = ""
 	if weather != "":
 		if event != "" and not eligible(trip, [weather, event]):
 			event = ""
@@ -74,7 +78,7 @@ static func select(trip: int, ticket: Array, odds: float, climate: String, boss:
 	if event == "" and roll >= B.EVENT_ODDS and odds > 0.0 and odds < 1.0:
 		var blocked := []
 		for key in B.EVENTS:
-			if boss and key == "peace":
+			if not boss_event_allowed(boss, key):
 				continue
 			if not eligible(trip, [climate, key]):
 				blocked.append(key)
@@ -85,4 +89,3 @@ static func select(trip: int, ticket: Array, odds: float, climate: String, boss:
 		if offset < fraction:
 			event = blocked[mini(blocked.size()-1, int(offset / fraction * blocked.size()))]
 	return ["", event]
-

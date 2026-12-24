@@ -22,6 +22,20 @@ func run():
 			assert(Rules.eligible(19,["future",weather,event])==not dangerous)
 			assert(Rules.eligible(20,["future",weather,event]))
 			assert(Rules.select(20,[weather,event,0],0.5,weather,false)==[weather,event])
+			assert(not Rules.boss_event_allowed(true, "ambush"))
+			assert(not Rules.boss_event_allowed(true, "peace"))
+			assert(Rules.boss_event_allowed(false, "ambush"))
+			assert(Rules.boss_event_allowed(false, "peace"))
+
+	for event in B.EVENTS:
+		if event not in ["ambush", "peace"]:
+			assert(Rules.boss_event_allowed(true, event))
+
+	for trip in [4, 10, 20, 40]:
+		assert(Rules.select(trip, ["", "ambush", 0], 0.5, "rain", true) == ["", ""])
+		assert(Rules.select(trip, ["rain", "ambush", 0], 0.5, "rain", true) == ["rain", ""])
+		assert(Rules.select(trip, ["", "ambush", 0], 0.5, "rain", false) == ["", "ambush"])
+
 	for level in 3:
 		simulate(B.CAMPAIGN,level,[])
 	var all_ids := []
@@ -55,6 +69,8 @@ func simulate(mode: String, level: int, handicaps: Array) -> void:
 			var options := net.choices()
 			assert(not options.is_empty())
 			for leg in options:
+				if leg.boss:
+					assert(leg.event not in ["ambush", "peace"])
 				offers[band]+=1
 				var count := int(leg.weather!="")+int(leg.event!="")
 				if n<=3 or leg.final: assert(count==0)
