@@ -20,6 +20,13 @@ const COMBINATIONS := [
 	{"ids": ["static", "thunderstorm"], "from": 20},
 ]
 
+## Règle centralisée de compatibilité Évènement/boss.
+## L'Embuscade et le Trajet paisible sont interdits sur tous les boss,
+## en Campagne comme en Survie, quelle que soit la difficulté ou la progression.
+## Les autres évènements restent disponibles sur les boss.
+static func boss_event_allowed(boss: bool, event: String) -> bool:
+	return not (boss and event in ["peace", "ambush"])
+
 
 static func eligible(trip: int, effects: Array) -> bool:
 	if effects.is_empty():
@@ -53,7 +60,7 @@ static func draw(rng: RandomNumberGenerator, depth: int, odds: float, climate: S
 	var event := ""
 	if roll < B.EVENT_ODDS:
 		event = B.EVENTS[rng.randi_range(0, B.EVENTS.size() - 1)]
-		if boss and event == "peace":
+		if not boss_event_allowed(boss, event):
 			event = ""
 	return [weather, event, int(roll * ROLL_SCALE)]
 
@@ -63,6 +70,8 @@ static func select(trip: int, ticket: Array, odds: float, climate: String, boss:
 		return ["", ""]
 	var weather: String = ticket[0]
 	var event: String = ticket[1]
+	if not boss_event_allowed(boss, event):
+		return [weather, ""]
 	if weather != "":
 		if event != "" and not eligible(trip, [weather, event]):
 			event = ""
@@ -74,7 +83,7 @@ static func select(trip: int, ticket: Array, odds: float, climate: String, boss:
 	if event == "" and roll >= B.EVENT_ODDS and odds > 0.0 and odds < 1.0:
 		var blocked := []
 		for key in B.EVENTS:
-			if boss and key == "peace":
+			if not boss_event_allowed(boss, key):
 				continue
 			if not eligible(trip, [climate, key]):
 				blocked.append(key)

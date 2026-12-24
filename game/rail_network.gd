@@ -298,19 +298,29 @@ func _apply_events(node: Dictionary, trip: int) -> void:
 		node.event = effects[1]
 	elif not node.final:
 		# Offres des anciennes sauvegardes : ne jamais relancer le tirage.
+		# Règle Évènement/boss : supprimer les évènements incompatibles
+		# (Embuscade, Trajet paisible) et conserver la météo éventuelle.
+		if node.boss and not Events.boss_event_allowed(node.boss, node.event):
+			node.event = ""
+			_update_metrics(node)
+			return
 		var effects := []
 		for key in [node.weather, node.event]:
 			if key != "":
 				effects.append(key)
-		if Events.eligible(trip, effects):
+		if not Events.eligible(trip, effects):
+			# Couple complet interdit : on supprime l'événement (météo conservée).
+			# Événement seul interdit : on le supprime aussi.
+			# Sur les trois premiers trajets : on vide tout.
+			if effects.size() > 1:
+				node.event = ""
+			else:
+				node.weather = ""
+				node.event = ""
+			_update_metrics(node)
 			return
-		node.event = ""
-		if not node.has("depth"):
-			node.depth = trip
 		if trip < Events.FIRST_TRIP:
 			node.weather = ""
-	else:
-		return
 	_update_metrics(node)
 
 
