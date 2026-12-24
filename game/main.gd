@@ -10,6 +10,11 @@ var capacity: ProgressBar
 ## Largeur de l'écran utilisée pour calibrer les motifs dupliqués (px).
 const SCREEN_W := 1280.0
 
+const BARREL_SCRIPT := preload("res://world/explosive_barrel.gd")
+const BiomeArt := preload("res://world/biome_art.gd")
+const BARREL_DAMAGE := 25
+const BARREL_TRIGGER_OFFSET := 60.0
+
 ## Vitesse commune aux rails, à la gare et au calcul de la parallaxe.
 const Motion := preload("res://game/train_motion.gd")
 const DayNight := preload("res://world/day_night.gd")
@@ -221,6 +226,8 @@ var trip_event := ""
 var event_pending := false
 var ambush_first_wave_spawned := false
 var ambush_second_wave_spawned := false
+var explosive_barrels: Array[ExplosiveBarrel] = []
+var barrel_spawned := false
 var event_reward := 0
 var passing_convoy := preload("res://world/passing_convoy.gd").new()
 var event_resources := 0
@@ -389,6 +396,10 @@ func _process(delta: float) -> void:
 	power_manager.tick(delta, station_reached)
 	_sync_legacy_overload_vars()
 	_advance_train(delta)
+	if not barrel_spawned and not leg.boss and trip_event != "peace":
+		if time_left - delta <= trip_duration * 0.75:
+			barrel_spawned = true
+			_spawn_explosive_barrel()
 	if trip_event == "breakdown":
 		_update_breakdown(time_left - delta)
 
@@ -490,6 +501,7 @@ func _process(delta: float) -> void:
 		_update_survival_score_hud()
 		_set_train_motion(false)
 		_clear_drones()
+		_clear_explosive_barrels()
 		drone_spawn_timer = 0.0
 		_update_sell_button()
 		if leg.final and boss_defeated:
@@ -574,6 +586,7 @@ func _advance_train(delta: float) -> void:
 
 	stats.data.pixels += pixels
 	biome_art.advance(pixels)
+	_update_explosive_barrels(pixels)
 	rails.position.x = -fposmod(biome_art.distance, SLEEPER_TILE)
 	loco_art.advance(pixels)
 	for view in wagon_views.values():
@@ -1177,6 +1190,56 @@ func _refresh_selection_highlights() -> void:
 			view.set_selected(selected_wagon != null and not locomotive_selected and station_reached and view.wagon == selected_wagon)
 
 
+func _spawn_explosive_barrel() -> void:
+	var barrel := BARREL_SCRIPT.new() as ExplosiveBarrel
+
+	barrel.position = Vector2(
+		SCREEN_W - 25.0,
+		BiomeArt.TERRAIN_OBJECT_Y
+	)
+
+	barrel.destroyed.connect(_on_barrel_destroyed)
+	barrel.detonated.connect(_on_barrel_detonated)
+
+	biome_art.terrain_objects.add_child(barrel)
+	barrel.setup()
+
+	explosive_barrels.append(barrel)
+
+
+func _update_explosive_barrels(pixels: float) -> void:
+	for barrel in explosive_barrels.duplicate():
+		if not is_instance_valid(barrel):
+			explosive_barrels.erase(barrel)
+			continue
+
+		if barrel.resolved:
+			continue
+
+		barrel.advance(pixels * BiomeArt.TERRAIN_SPEED)
+
+		if barrel.global_position.x <= locomotive.global_position.x + BARREL_TRIGGER_OFFSET:
+			barrel.detonate()
+
+
+func _on_barrel_destroyed(barrel: Node2D) -> void:
+	explosive_barrels.erase(barrel)
+	combat_fx.call("explosion", barrel.global_position, 0.8)
+
+
+func _on_barrel_detonated(barrel: Node2D) -> void:
+	explosive_barrels.erase(barrel)
+	combat_fx.call("explosion", barrel.global_position, 1.5)
+
+
+func _clear_explosive_barrels() -> void:
+	for barrel in explosive_barrels:
+		if is_instance_valid(barrel):
+			barrel.queue_free()
+
+	explosive_barrels.clear()
+
+
 ## Fait apparaître un drone ennemi hors écran (à droite) qui vise
 ## aléatoirement un élément du train : la locomotive ou un wagon.
 ## `fly_to` est appelé APRÈS l'ajout à l'arbre : les variables @onready
@@ -1372,6 +1435,7 @@ func _finish_run(victory: bool) -> void:
 	sound_manager.process_mode = Node.PROCESS_MODE_ALWAYS
 	Engine.time_scale = 1.0
 	_clear_drones()
+	_clear_explosive_barrels()
 	Achievements.stats["current_clean"] = 0
 	Achievements.record({})
 	SaveGame.delete_save()
@@ -1865,6 +1929,7 @@ func _depart_station() -> void:
 	event_pending = trip_event != ""
 	ambush_first_wave_spawned = false
 	ambush_second_wave_spawned = false
+	barrel_spawned = false
 	journey_icons.show_effects(weather, trip_event)
 	_layout_center_hud()
 	trip_duration = time_left

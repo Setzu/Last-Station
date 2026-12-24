@@ -5,6 +5,11 @@ const REGIONS := ["Texas", "Sibérie", "Japon", "Forêt tropicale", "Côte marit
 const SLUGS := ["texas", "siberia", "japan", "tropical", "coast", "volcanic", "industrial"]
 const PROFILES = preload("res://world/biome_profiles.gd").BIOMES
 const SPEEDS := [0.037, 0.105, 0.245, 0.68, 1.0]
+const TERRAIN_SPEED := 0.68
+const FOREGROUND_SPEED := 1.0
+
+const TERRAIN_OBJECT_Y := 450.0
+const FOREGROUND_OBJECT_Y := 610.0
 const WIDTHS := [1500, 1330, 1300, 1720, 1480]
 # Subdivisions sans monument intercalées entre deux vues complètes (repli hérité).
 const CUTS := [
@@ -23,6 +28,8 @@ var blend := 1.0
 var distance := 0.0
 var layers: Array[Parallax2D] = []
 var sky_root := Node2D.new()
+var terrain_objects := Node2D.new()
+var foreground_objects := Node2D.new()
 var backdrop := ShaderMaterial.new()
 var _layer_cache: Dictionary = {}
 
@@ -35,6 +42,14 @@ func _ready() -> void:
 	sky.material = backdrop
 	add_child(sky)
 	add_child(sky_root)
+	terrain_objects.name = "TerrainObjects"
+	foreground_objects.name = "ForegroundObjects"
+
+	terrain_objects.z_index = 1
+	foreground_objects.z_index = 3
+
+	add_child(terrain_objects)
+	add_child(foreground_objects)
 
 func _load_independent(index: int, layer_name: String) -> Texture2D:
 	var key := "%s/%s" % [SLUGS[index], layer_name]
@@ -166,6 +181,8 @@ func _build(index: int) -> void:
 	for depth in SPEEDS.size():
 		var layer := Parallax2D.new()
 		layer.name = NAMES[depth] + str(index)
+		if depth == 4:
+			layer.z_index = 2
 		layer.follow_viewport = false
 		layer.repeat_times = 3
 		add_child(layer)
