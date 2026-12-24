@@ -219,6 +219,8 @@ var weather := ""
 var night: Node2D
 var trip_event := ""
 var event_pending := false
+var ambush_first_wave_spawned := false
+var ambush_second_wave_spawned := false
 var event_reward := 0
 var passing_convoy := preload("res://world/passing_convoy.gd").new()
 var event_resources := 0
@@ -423,19 +425,19 @@ func _process(delta: float) -> void:
 	# Les drones ennemis apparaissent périodiquement pendant tout le trajet,
 	# y compris en présence d'un boss (dans la limite d'ENEMY_LIMIT),
 	# et disparaissent tous à l'arrivée en station (zone sûre).
+	if trip_event == "ambush":
+		_update_ambush(time_left - delta)
+
 	if trip_event != "peace":
 		drone_spawn_timer += delta
 		if drone_spawn_timer >= _spawn_interval():
 			drone_spawn_timer -= _spawn_interval()
 			_spawn_wave()
 
-	if event_pending and trip_event != "breakdown" and time_left <= trip_duration * 0.55:
+	if event_pending and trip_event not in ["breakdown", "ambush"] and time_left <= trip_duration * 0.55:
 		event_pending = false
 		if trip_event in ["salvage", "merchant"]:
 			passing_convoy.start(trip_event == "merchant")
-		elif trip_event == "ambush":
-			_spawn_wave()
-			_spawn_wave()
 	if passing_convoy.visible:
 		passing_convoy.advance(delta, night.darkness, _convoy_reward())
 	if leg.boss and not boss_defeated:
@@ -1861,6 +1863,8 @@ func _depart_station() -> void:
 	event_resources = 0
 	passing_convoy.hide()
 	event_pending = trip_event != ""
+	ambush_first_wave_spawned = false
+	ambush_second_wave_spawned = false
 	journey_icons.show_effects(weather, trip_event)
 	_layout_center_hud()
 	trip_duration = time_left
@@ -1871,6 +1875,17 @@ func _depart_station() -> void:
 	displayed_seconds = -1
 	_update_timer()
 
+func _update_ambush(remaining: float) -> void:
+	if not ambush_first_wave_spawned and remaining <= trip_duration * 0.65:
+		ambush_first_wave_spawned = true
+		drone_spawn_timer = 0.0
+		_spawn_wave()
+
+	if not ambush_second_wave_spawned and remaining <= trip_duration * 0.30:
+		ambush_second_wave_spawned = true
+		drone_spawn_timer = 0.0
+		event_pending = false
+		_spawn_wave()
 
 func _spawn_interval() -> float:
 	var depth := _leg_depth()
