@@ -5,7 +5,6 @@ const UPGRADE_SOUND := "upgrade_purchase.wav"
 var shop_status: Label
 var trade_status: Label
 var convoy_status: Label
-var capacity: ProgressBar
 
 ## Largeur de l'écran utilisée pour calibrer les motifs dupliqués (px).
 const SCREEN_W := 1280.0
@@ -630,17 +629,10 @@ func estimate_trip_production(node: Dictionary) -> Dictionary:
 
 func _update_counter() -> void:
 	_refresh_convoy_status()
-	var cap := maxi(1, total_storage())
 	var overflow := resources > total_storage()
-	if capacity != null:
-		capacity.max_value = cap
-		capacity.value = mini(resources, cap)
-		var fill_col := Color("e87834") if overflow else UI.GOLD
-		var edge_col := Color("ffad66") if overflow else UI.GOLD
-		capacity.add_theme_stylebox_override("fill", UI.plate(fill_col, edge_col, 0))
 	if travel_info != null and station_reached:
 		_update_travel_info()
-	counter.text = "Ressources : %d / %d" % [resources, total_storage()]
+	counter.text = "%d / %d" % [resources, total_storage()]
 	if overflow:
 		counter.add_theme_color_override("font_color", Color("ffab6b"))
 		counter.tooltip_text = "Capacité de stockage dépassée. Les ressources déjà accumulées sont conservées, mais aucune nouvelle ressource ne peut être stockée. Réparez vos wagons ou vendez vos ressources pour reprendre la production."
@@ -2611,8 +2603,8 @@ func _setup_clean_hud() -> void:
 		label.add_theme_font_size_override("font_size", 20)
 		label.add_theme_color_override("font_color", UI.PAPER)
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	counter.position = Vector2(92, 12)
-	counter.size = Vector2(270, 34)
+	counter.position = Vector2(92, 15)
+	counter.size = Vector2(270, 50)
 	timer_label.position = Vector2(384, 8)
 	timer_label.size = Vector2(512, 33)
 	trip_progress_bar = TripProgressBar.new()
@@ -2620,14 +2612,7 @@ func _setup_clean_hud() -> void:
 	money_counter.position = Vector2(922, 14)
 	money_counter.size = Vector2(256, 50)
 	money_counter.add_theme_color_override("font_color", UI.GOLD)
-	capacity = ProgressBar.new()
-	capacity.position = Vector2(92, 52)
 	
-	capacity.show_percentage = false
-	capacity.add_theme_stylebox_override("background", UI.plate(Color("071519"), Color("48626a"), 0))
-	capacity.add_theme_stylebox_override("fill", UI.plate(UI.GOLD, UI.GOLD, 0))
-	hud_top.add_child(capacity)
-	capacity.size = Vector2(240, 8)
 	survival_score_label = Label.new()
 	survival_score_label.position = Vector2(922, 54)
 	survival_score_label.size = Vector2(262, 22)
