@@ -22,10 +22,10 @@ func run():
 			assert(Rules.eligible(19,["future",weather,event])==not dangerous)
 			assert(Rules.eligible(20,["future",weather,event]))
 			assert(Rules.select(20,[weather,event,0],0.5,weather,false)==[weather,event])
-	assert(not Rules.boss_event_allowed(true, "ambush"))
-	assert(not Rules.boss_event_allowed(true, "peace"))
-	assert(Rules.boss_event_allowed(false, "ambush"))
-	assert(Rules.boss_event_allowed(false, "peace"))
+			assert(not Rules.boss_event_allowed(true, "ambush"))
+			assert(not Rules.boss_event_allowed(true, "peace"))
+			assert(Rules.boss_event_allowed(false, "ambush"))
+			assert(Rules.boss_event_allowed(false, "peace"))
 
 	for event in B.EVENTS:
 		if event not in ["ambush", "peace"]:
