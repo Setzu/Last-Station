@@ -219,6 +219,9 @@ var weather := ""
 var night: Node2D
 var trip_event := ""
 var event_pending := false
+## Embuscade : chaque vague supplémentaire ne se déclenche qu'une fois par trajet.
+var ambush_wave1_triggered := false
+var ambush_wave2_triggered := false
 var event_reward := 0
 var passing_convoy := preload("res://world/passing_convoy.gd").new()
 var event_resources := 0
@@ -389,6 +392,8 @@ func _process(delta: float) -> void:
 	_advance_train(delta)
 	if trip_event == "breakdown":
 		_update_breakdown(time_left - delta)
+	if trip_event == "ambush":
+		_update_ambush(time_left - delta)
 
 	# Production continue en trajet uniquement (locomotive + wagons fonctionnels),
 	# suspendue lorsque le train est immobilisé (panne) ou que le stockage est plein.
@@ -429,13 +434,10 @@ func _process(delta: float) -> void:
 			drone_spawn_timer -= _spawn_interval()
 			_spawn_wave()
 
-	if event_pending and trip_event != "breakdown" and time_left <= trip_duration * 0.55:
+	if event_pending and trip_event != "breakdown" and trip_event != "ambush" and time_left <= trip_duration * 0.55:
 		event_pending = false
 		if trip_event in ["salvage", "merchant"]:
 			passing_convoy.start(trip_event == "merchant")
-		elif trip_event == "ambush":
-			_spawn_wave()
-			_spawn_wave()
 	if passing_convoy.visible:
 		passing_convoy.advance(delta, night.darkness, _convoy_reward())
 	if leg.boss and not boss_defeated:
@@ -549,6 +551,18 @@ func _update_breakdown(remaining: float) -> void:
 		displayed_seconds = -1
 		_set_rolling(true)
 		sound_manager.play_effect("departure_locomotive.wav")
+
+func _update_ambush(remaining: float) -> void:
+	# Première vague d'assaut à 35 % du trajet parcouru.
+	if not ambush_wave1_triggered and remaining <= trip_duration * 0.65:
+		ambush_wave1_triggered = true
+		drone_spawn_timer = 0.0
+		_spawn_wave()
+	# Seconde vague d'assaut à 70 % du trajet parcouru.
+	if ambush_wave1_triggered and not ambush_wave2_triggered and remaining <= trip_duration * 0.30:
+		ambush_wave2_triggered = true
+		drone_spawn_timer = 0.0
+		_spawn_wave()
 
 func _advance_train(delta: float) -> void:
 	var elapsed := trip_duration - time_left
@@ -1861,6 +1875,9 @@ func _depart_station() -> void:
 	event_resources = 0
 	passing_convoy.hide()
 	event_pending = trip_event != ""
+	# L'Embuscade est propre à ce trajet : les deux vagues redéclenchables.
+	ambush_wave1_triggered = false
+	ambush_wave2_triggered = false
 	journey_icons.show_effects(weather, trip_event)
 	_layout_center_hud()
 	trip_duration = time_left
