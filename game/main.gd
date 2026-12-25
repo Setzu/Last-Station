@@ -93,7 +93,6 @@ var locomotive_armor_level := 1
 var locomotive_armor_upgrades := 0
 var locomotive_armor_cost := Wagon.BASE_ARMOR_COST
 var locomotive_hp := SaveGame.LOCOMOTIVE_MAX_HP
-var locomotive_auto_repair_after := 0.0
 ## Chronomètre d'apparition des drones ennemis (secondes).
 var drone_spawn_timer := 0.0
 var station_number := 1
@@ -113,6 +112,9 @@ var salvo_label: Label
 
 var biome_art
 var tunnel := preload("res://world/railway_tunnel.gd").new()
+var barrel_layer: Node2D
+var bandit_layer: Node2D
+var ground_ambush_manager: GroundAmbushManager
 
 var route_name := "Vallée centrale"
 var destination := "Vallée centrale"
@@ -160,8 +162,16 @@ var trip_produced := 0
 var trip_damage := 0
 var trip_kills := 0
 var total_kills := 0
+var survival_enemy_points := 0
+var survival_boss_points := 0
+var survival_enemy_kills := 0
+var _score_pulse_tween: Tween
 var best_station := 1
 const PlatformSign = preload("res://world/platform_sign.gd")
+const STATION_TERRAIN_SPEED := 0.68
+const STATION_SIGN_REST := Vector2(1020.0, 459.5)
+const STATION_CREW_REST_X := 710.0
+const STATION_HIDE_LEFT_X := -1720.0
 var station_sign: PlatformSign
 var station_facade: Sprite2D
 const StationPlate = preload("res://ui/station_plate.gd")
@@ -285,6 +295,21 @@ func _ready() -> void:
 	move_child(biome_art, 0)
 	add_child(tunnel)
 	move_child(tunnel, 1)
+	# Couches dédiées aux embuscades terrestres : strictement après le décor (biome_art/tunnel)
+	# et strictement avant StationBuildings, Rails et le convoi afin de ne jamais masquer la pancarte ni le PNJ.
+	barrel_layer = Node2D.new()
+	barrel_layer.name = "GroundAmbushBarrels"
+	add_child(barrel_layer)
+	move_child(barrel_layer, 2)
+	bandit_layer = Node2D.new()
+	bandit_layer.name = "GroundAmbushBandits"
+	add_child(bandit_layer)
+	move_child(bandit_layer, 3)
+	ground_ambush_manager = GroundAmbushManager.new()
+	ground_ambush_manager.name = "GroundAmbushManager"
+	add_child(ground_ambush_manager)
+	ground_ambush_manager.setup_layers(barrel_layer, bandit_layer)
+	ground_ambush_manager.explosion_triggered.connect(_on_ground_ambush_explosion)
 	biome_art.set_region(route_name, true)
 	_tile($Rails/SleeperPattern, SLEEPER_TILE)
 
@@ -367,6 +392,7 @@ func _ready() -> void:
 	turret.apply_stats(loco_stats)
 	station_crew = preload("res://world/station_crew.gd").new(self)
 	station_root.add_child(station_crew)
+	_sync_station_terrain_parallax()
 	station_crew.arrive(network.here().kind, network.here().country)
 	_refresh_locomotive_bar()
 	_save_game()
@@ -381,6 +407,11 @@ func _process(delta: float) -> void:
 		return
 	if priority_target != null:
 		get_priority_target()
+	if is_instance_valid(ground_ambush_manager):
+		var m_screen := get_viewport().get_mouse_position()
+		var m_world: Vector2 = get_canvas_transform().affine_inverse() * m_screen
+		var hover_ok := (power_manager.selected_power_id == "") and (pause_menu == null or not pause_menu.visible) and (map_dialog == null or not map_dialog.visible) and m_world.y >= 84.0 and m_world.y <= 650.0
+		ground_ambush_manager.update_hover(m_world, hover_ok)
 
 	if not (leg.boss and not boss_defeated):
 		delta = minf(delta, time_left)
@@ -431,7 +462,8 @@ func _process(delta: float) -> void:
 		drone_spawn_timer += delta
 		if drone_spawn_timer >= _spawn_interval():
 			drone_spawn_timer -= _spawn_interval()
-			_spawn_wave()
+			var boss_hold := bool(leg.get("boss", false)) and not boss_defeated and time_left <= STATION_APPROACH + 0.05
+			_spawn_wave(boss_hold)
 
 	if event_pending and trip_event not in ["breakdown", "ambush"] and time_left <= trip_duration * 0.55:
 		event_pending = false
@@ -477,6 +509,7 @@ func _process(delta: float) -> void:
 		_refresh_station_identity()
 		_refresh_travel_ui()
 		station_root.position.x = 0.0
+		_sync_station_terrain_parallax()
 		_refresh_shop()
 		# La station est une zone sûre : les tourelles cessent de tirer.
 		turret.set_can_shoot(false)
@@ -489,6 +522,8 @@ func _process(delta: float) -> void:
 		_update_survival_score_hud()
 		_set_train_motion(false)
 		_clear_drones()
+		if is_instance_valid(ground_ambush_manager):
+			ground_ambush_manager.clear_all()
 		drone_spawn_timer = 0.0
 		_update_sell_button()
 		if leg.final and boss_defeated:
@@ -567,6 +602,7 @@ func _advance_train(delta: float) -> void:
 			station_crew.arrive(leg.kind, leg.country)
 			arriving_station = true
 			station_root.position.x = approach
+			_sync_station_terrain_parallax()
 			station_root.show()
 	elif trip_event == "breakdown":
 		pixels = Motion.breakdown_distance(elapsed, delta, trip_duration, breakdown_duration)
@@ -580,8 +616,14 @@ func _advance_train(delta: float) -> void:
 			view.art.advance(pixels)
 	if station_root.visible:
 		station_root.position.x -= pixels
-		if not arriving_station and station_root.position.x <= -SCREEN_W:
+		_sync_station_terrain_parallax()
+		if not arriving_station and station_root.position.x <= STATION_HIDE_LEFT_X:
 			station_root.hide()
+	if is_instance_valid(ground_ambush_manager):
+		var loco_cx := locomotive.position.x + 45.0
+		var tail_cx := _convoy_tail_center_x()
+		var allow_ground_spawns := not arriving_station and not breakdown_stopped and not station_reached
+		ground_ambush_manager.advance(pixels, delta, time_left, loco_cx, tail_cx, allow_ground_spawns)
 
 
 ## Production totale de base du train (locomotive native + wagons fonctionnels).
@@ -1173,20 +1215,21 @@ func _refresh_selection_highlights() -> void:
 ## aléatoirement un élément du train : la locomotive ou un wagon.
 ## `fly_to` est appelé APRÈS l'ajout à l'arbre : les variables @onready
 ## du drone (comme `beam`) ne sont résolues qu'au moment du _ready().
-func _spawn_wave() -> void:
+func _spawn_wave(score_exempt: bool = false) -> void:
 	var depth := _leg_depth()
 	var count := (Rules.survival_escort(depth) if leg.boss else Rules.survival_wave(depth)) if _is_survival_run() else Rules.wave(depth)
 	for i in count:
-		_spawn_drone(i)
+		_spawn_drone(i, score_exempt)
 
-func _spawn_drone(index: int = 0) -> void:
+func _spawn_drone(index: int = 0, score_exempt: bool = false) -> void:
 	if enemies.get_child_count() >= Rules.ENEMY_LIMIT - 1:
 		return
 	var depth := _leg_depth()
 	var drone := DRONE_SCENE.instantiate() as Drone
+	drone.score_exempt = score_exempt
 	var from_left := index % 2 == 1 or (depth >= 4 and randf() < 0.35)
 	drone.position = Vector2(-60.0 - index * 25.0 if from_left else SCREEN_W + 60.0 + index * 25.0, randf_range(60.0, 300.0))
-	drone.defeated.connect(_on_drone_defeated)
+	drone.defeated.connect(_on_drone_defeated.bind(drone))
 	drone.hit_dealt.connect(func(t: Node2D) -> void: _on_drone_hit(t, drone))
 	enemies.add_child(drone)
 	var scaled := Rules.survival_enemy(depth, route_factor, false) if _is_survival_run() else Rules.enemy(depth, difficulty, route_factor, false)
@@ -1303,7 +1346,6 @@ func _on_drone_hit(target: Node2D, drone: Drone, strength := 1.0) -> void:
 		stats.data.received += mini(locomotive_hp, loco_damage)
 		trip_damage += mini(locomotive_hp, loco_damage)
 		locomotive_hp = maxi(locomotive_hp - loco_damage, 0)
-		locomotive_auto_repair_after = stats.data.sim + Rules.SURVIVAL_LOCO_REPAIR_DELAY
 		_refresh_locomotive_bar()
 		_flash(locomotive)
 		combat_fx.call("impact", locomotive.global_position + Vector2(44, -8), drone.enemy_type, true)
@@ -1364,6 +1406,8 @@ func _finish_run(victory: bool) -> void:
 	sound_manager.process_mode = Node.PROCESS_MODE_ALWAYS
 	Engine.time_scale = 1.0
 	_clear_drones()
+	if is_instance_valid(ground_ambush_manager):
+		ground_ambush_manager.clear_all()
 	Achievements.stats["current_clean"] = 0
 	Achievements.record({})
 	SaveGame.delete_save()
@@ -1374,8 +1418,13 @@ func _finish_run(victory: bool) -> void:
 	var result := ""
 	var survival_report: Dictionary = {}
 	if not victory and network.mode == Rules.SURVIVAL:
-		survival_report = SaveGame.scores.submit_survival(network, stats, total_kills, survival_config, network.path.size() - 1, _last_hit_cause, SaveGame.player_name)
+		survival_report = SaveGame.scores.submit_survival(
+			network, stats, total_kills, survival_config, network.path.size() - 1,
+			_last_hit_cause, SaveGame.player_name, false,
+			survival_enemy_points, survival_boss_points, survival_enemy_kills
+		)
 		survival_report["handicap_names"] = survival_config.active_names()
+		survival_report["cause"] = _last_hit_cause
 		result = str(survival_report.get("message", ""))
 	if victory and network.mode == Rules.CAMPAIGN and random_campaign_eligible:
 		Achievements.record({"random_rails": 1})
@@ -1471,7 +1520,11 @@ func _save_game() -> void:
 		"eligible": stats.eligible, "rules": Rules.VERSION, "balance_version": Rules.SURVIVAL_VERSION,
 		"survival": survival_config.snapshot(),
 		"survival_trips": maxi(0, network.path.size() - 1),
-		"survival_score": survival_config.compute_score(maxi(0, network.path.size() - 1)),
+		"survival_enemy_points": survival_enemy_points,
+		"survival_boss_points": survival_boss_points,
+		"survival_enemy_kills": survival_enemy_kills,
+		"survival_score_version": SurvivalScoreConfig.SCORE_VERSION,
+		"survival_score": survival_config.compute_score(maxi(0, network.path.size() - 1), survival_enemy_points, survival_boss_points),
 		"cooldown": cooldown,
 		"overdrive": overdrive, "powers": power_manager.to_dict(),
 		"repair_clock": repair_clock, "production_time": production_time,
@@ -1530,6 +1583,9 @@ func _apply_save(data: Dictionary) -> void:
 	_sync_legacy_overload_vars()
 	repair_clock = float(data.get("repair_clock",0))
 	total_kills = int(data.get("total_kills", 0))
+	survival_enemy_points = maxi(0, int(data.get("survival_enemy_points", 0)))
+	survival_boss_points = maxi(0, int(data.get("survival_boss_points", 0)))
+	survival_enemy_kills = maxi(0, int(data.get("survival_enemy_kills", 0)))
 	best_station = maxi(station_number, int(data.get("best_station", 1)))
 	var saved_stats: Variant = data.get("loco_turret", {})
 	if saved_stats is Dictionary:
@@ -1571,6 +1627,8 @@ func _apply_save(data: Dictionary) -> void:
 	resources = maxi(0, int(data["resources"]))
 	# Le train est restauré à l'arrêt en station.
 	clear_priority_target(false)
+	if is_instance_valid(ground_ambush_manager):
+		ground_ambush_manager.clear_all()
 	station_reached = true
 	_departing_guard = false
 	# Anciennes sauvegardes sans cet indicateur : historique inconnu => non éligible.
@@ -1614,6 +1672,11 @@ func _unhandled_input(event: InputEvent) -> void:
 					get_viewport().set_input_as_handled()
 					return
 			else:
+				if is_instance_valid(ground_ambush_manager):
+					var world_press: Vector2 = get_canvas_transform().affine_inverse() * press_pos
+					if world_press.y >= 84.0 and world_press.y <= 650.0 and ground_ambush_manager.try_interact(world_press):
+						get_viewport().set_input_as_handled()
+						return
 				var hit_enemy := _find_enemy_at_screen_pos(press_pos)
 				if hit_enemy != null:
 					set_priority_target(hit_enemy)
@@ -1698,6 +1761,8 @@ func _on_pause_save() -> void:
 
 
 func _on_pause_to_menu() -> void:
+	if is_instance_valid(ground_ambush_manager):
+		ground_ambush_manager.clear_all()
 	Engine.time_scale = 1.0
 	# Reprend le SceneTree avant de changer de scène,
 	# sinon le menu principal resterait en pause.
@@ -1819,7 +1884,6 @@ func _depart_station() -> void:
 	station_crew.silence()
 	station_reached = false
 	repair_fraction = 0.0
-	locomotive_auto_repair_after = 0.0
 	for wagon in wagons:
 		wagon.auto_repair_after = 0.0
 	power_manager.cancel_targeting()
@@ -1840,6 +1904,7 @@ func _depart_station() -> void:
 	_set_train_motion(true)
 	arriving_station = false
 	station_root.position.x = 0.0
+	_sync_station_terrain_parallax()
 	_refresh_shop()
 	# Les tourelles reprennent le tir pour la durée du trajet
 	# (celle de la locomotive et celles montées sur les wagons).
@@ -1865,7 +1930,90 @@ func _depart_station() -> void:
 	breakdown_stopped = false
 	drone_spawn_timer = 0.0
 	displayed_seconds = -1
+	if is_instance_valid(ground_ambush_manager):
+		var boss_rem := _boss_trigger_remaining() if bool(leg.get("boss", false)) else -1.0
+		ground_ambush_manager.start_trip(_leg_depth(), trip_duration, difficulty, _is_survival_run(), bool(leg.get("boss", false)), trip_event, boss_rem)
 	_update_timer()
+
+
+func _convoy_tail_center_x() -> float:
+	var min_x := locomotive.position.x + 45.0
+	for view in wagon_views.values():
+		if is_instance_valid(view):
+			min_x = minf(min_x, view.position.x + 55.0)
+	return min_x
+
+
+func _on_ground_ambush_explosion(barrel_world_pos: Vector2, raw_damage: int, blast_radius: float, _caused_by_player: bool) -> void:
+	if ended or station_reached:
+		return
+	if is_instance_valid(combat_fx):
+		# Effet purement visuel (la partie audio est exclue pour cette mécanique).
+		combat_fx.call("explosion", barrel_world_pos + Vector2(0.0, -24.0), 1.35, "")
+
+	var any_wagon_hit := false
+	var loco_destroyed := false
+
+	# 1. Wagons dans le rayon d'explosion (référentiel gameplay unifié en X).
+	for wagon in wagons:
+		if wagon.is_destroyed():
+			continue
+		var view: WagonView = wagon_views.get(wagon.id)
+		if not is_instance_valid(view):
+			continue
+		var wx := view.global_position.x + 55.0
+		var dist := absf(wx - barrel_world_pos.x)
+		if dist > blast_radius:
+			continue
+		any_wagon_hit = true
+		var falloff := lerpf(1.0, GroundAmbushConfig.EDGE_DAMAGE_FALLOFF, clampf(dist / maxf(1.0, blast_radius), 0.0, 1.0))
+		var armor_factor := 1.0 - (0.0 if (_weather_active(wx) == "thunderstorm" or survival_config.armor_disabled()) else wagon.armor_reduction())
+		var fort_factor := power_manager.get_damage_taken_multiplier(wagon.id)
+		var dmg := maxi(1, int(roundf(float(raw_damage) * falloff * armor_factor * fort_factor)))
+		stats.data.received += mini(wagon.hp, dmg)
+		stats.data.lost += int(wagon.hp > 0 and dmg >= wagon.hp)
+		trip_damage += mini(wagon.hp, dmg)
+		wagon.hp = maxi(0, wagon.hp - dmg)
+		wagon.auto_repair_after = stats.data.sim + Rules.REPAIR_DELAY
+		view.refresh()
+		_flash(view)
+		if is_instance_valid(combat_fx):
+			combat_fx.call("impact", view.to_global(Vector2(55, 26)), 1, true, false)
+		if wagon.is_destroyed():
+			if is_instance_valid(combat_fx):
+				combat_fx.call("explosion", view.to_global(Vector2(55, 26)), 1.4, "")
+			power_manager.on_target_destroyed(wagon.id)
+			_validate_active_targeting()
+			if selected_wagon == wagon:
+				_close_convoy_drawer(true)
+
+	# 2. Locomotive dans le rayon d'explosion.
+	var loco_x := locomotive.global_position.x + 45.0
+	var loco_dist := absf(loco_x - barrel_world_pos.x)
+	if loco_dist <= blast_radius:
+		var falloff := lerpf(1.0, GroundAmbushConfig.EDGE_DAMAGE_FALLOFF, clampf(loco_dist / maxf(1.0, blast_radius), 0.0, 1.0))
+		var loco_armor := 1.0 - (0.0 if (_weather_active(loco_x) == "thunderstorm" or survival_config.armor_disabled()) else locomotive_armor_reduction())
+		var loco_fort := power_manager.get_damage_taken_multiplier(PowerManager.LOCOMOTIVE_TARGET_ID)
+		var max_single := maxi(1, roundi(float(locomotive_max_hp) * GroundAmbushConfig.MAX_LOCO_HP_FRACTION))
+		var loco_dmg := mini(max_single, maxi(1, int(roundf(float(raw_damage) * falloff * loco_armor * loco_fort))))
+		stats.data.received += mini(locomotive_hp, loco_dmg)
+		trip_damage += mini(locomotive_hp, loco_dmg)
+		locomotive_hp = maxi(0, locomotive_hp - loco_dmg)
+		_refresh_locomotive_bar()
+		_flash(locomotive)
+		if is_instance_valid(combat_fx):
+			combat_fx.call("impact", locomotive.global_position + Vector2(44, -8), 1, true, false)
+		if locomotive_hp <= 0:
+			loco_destroyed = true
+
+	if any_wagon_hit:
+		_set_wagon_turrets_shooting(not station_reached)
+		_update_counter()
+	if loco_destroyed:
+		_last_hit_cause = "Détruit par une embuscade explosive"
+		if is_instance_valid(combat_fx):
+			combat_fx.call("explosion", locomotive.global_position + Vector2(44, 0), 2.0, "")
+		_game_over()
 
 func _update_ambush(remaining: float) -> void:
 	if not ambush_first_wave_spawned and remaining <= trip_duration * 0.65:
@@ -2124,11 +2272,21 @@ func _setup_station_visuals() -> void:
 	station_root.add_child(station_facade)
 	station_root.add_child(preload("res://world/station_atmosphere.gd").new(station_facade))
 	station_sign = PlatformSign.new()
-	station_sign.position = Vector2(1020, 482) - station_root.position
+	station_sign.position = STATION_SIGN_REST - station_root.position
 	station_root.add_child(station_sign)
 	_make_building("ATELIER", _open_shop)
 	_make_building("GARAGE", _open_loco_dialog)
 	_make_building("COMPTOIR", _open_trade)
+
+
+func _sync_station_terrain_parallax() -> void:
+	# Compense la vitesse du conteneur gare (1.00) pour solidariser pancarte et PNJ
+	# avec le deuxième plan du décor (Terrain, vitesse 0.68) lors des départs/arrivées.
+	var offset_x := (STATION_TERRAIN_SPEED - 1.0) * station_root.position.x
+	if is_instance_valid(station_sign):
+		station_sign.position.x = STATION_SIGN_REST.x + offset_x
+	if is_instance_valid(station_crew):
+		station_crew.position.x = STATION_CREW_REST_X + offset_x
 
 func _make_building(title: String, action: Callable) -> void:
 	var building := StationPlate.new(station_buttons.size(), title)
@@ -2437,10 +2595,14 @@ func _update_destination_hint() -> void:
 		destination_hint_button.text = "Destination"
 		destination_hint_button.add_theme_color_override("font_color", Color("dce7e4"))
 
-func _on_drone_defeated() -> void:
+func _on_drone_defeated(drone: Drone = null) -> void:
 	trip_kills += 1
 	total_kills += 1
 	Achievements.record({}, {"kills": 1})
+	if drone != null and not drone.is_boss and not drone.score_exempt and _is_survival_run() and not ended and not station_reached:
+		survival_enemy_kills += 1
+		survival_enemy_points += SurvivalScoreConfig.enemy_points(drone.enemy_type)
+		_update_survival_score_hud()
 
 func _move_wagon(direction: int) -> void:
 	if not station_reached or selected_wagon == null:
@@ -2473,25 +2635,7 @@ func _repair_in_transit() -> void:
 	repair_fraction -= heal
 	if heal <= 0:
 		return
-	if _is_survival_run():
-		var loco_heal := maxi(1, roundi(float(heal) * Rules.SURVIVAL_LOCO_REPAIR_MULT))
-		# En Survie, le wagon de réparation protège prioritairement une locomotive critique (< 75 % PV),
-		# puis les wagons vivants endommagés, puis termine la locomotive (ne répare jamais un wagon détruit).
-		if locomotive_hp > 0 and locomotive_hp < int(locomotive_max_hp * 0.75) and stats.data.sim >= locomotive_auto_repair_after:
-			locomotive_hp = mini(locomotive_max_hp, locomotive_hp + loco_heal)
-			_refresh_locomotive_bar()
-			return
-		for wagon in wagons:
-			if wagon.hp > 0 and wagon.hp < wagon.max_hp and stats.data.sim >= wagon.auto_repair_after:
-				wagon.hp = mini(wagon.max_hp, wagon.hp + heal)
-				if wagon_views.has(wagon.id):
-					wagon_views[wagon.id].refresh()
-				return
-		if locomotive_hp > 0 and locomotive_hp < locomotive_max_hp and stats.data.sim >= locomotive_auto_repair_after:
-			locomotive_hp = mini(locomotive_max_hp, locomotive_hp + loco_heal)
-			_refresh_locomotive_bar()
-			return
-		return
+	# Le wagon de réparation ne soigne jamais la locomotive ni un wagon détruit (0 PV).
 	for wagon in wagons:
 		if wagon.hp > 0 and wagon.hp < wagon.max_hp and stats.data.sim >= wagon.auto_repair_after:
 			wagon.hp = mini(wagon.max_hp, wagon.hp + heal)
@@ -2827,9 +2971,9 @@ func _update_boss(delta: float) -> void:
 		return
 	if boss_kind == 1 and boss_clock >= 9.0:
 		boss_clock = 0.0
-		_spawn_drone(0)
+		_spawn_drone(0, true)
 		if not _is_survival_run() or _leg_depth() > Rules.FIRST_HIVE_DEPTH:
-			_spawn_drone(1)
+			_spawn_drone(1, true)
 	if boss_kind == 4 and boss.hp * 2 < boss.max_hp:
 		boss.attack_interval = 1.4
 		boss_label.text += " — Phase 2"
@@ -2953,8 +3097,8 @@ func _update_citadel(delta: float) -> void:
 		if boss.module_hp == 0:
 			return
 	if phase == 0 and boss_clock >= 10.0:
-		_spawn_drone()
-		_spawn_drone(1)
+		_spawn_drone(0, true)
+		_spawn_drone(1, true)
 		boss_clock -= 10.0
 	elif phase == 1 and boss_clock >= 6.0:
 		var victim := _random_train_target()
@@ -3015,7 +3159,12 @@ func _boss_defeated() -> void:
 	stats.data.earned += reward
 	money += reward
 	_update_money()
-	_on_drone_defeated()
+	_on_drone_defeated(null)
+	if _is_survival_run():
+		var boss_pts := SurvivalScoreConfig.boss_points(boss_kind)
+		survival_boss_points += boss_pts
+		_update_survival_score_hud(true)
+		_show_boss_score_popup(center, boss_pts)
 	Achievements.record({"boss_" + str(boss_kind): 1}, {"bosses": 1})
 	sound_manager.play_effect("boss_explosion.mp3")
 	if leg.final:
@@ -3589,7 +3738,72 @@ func _refresh_boost() -> void:
 		power_bar.visible = not survival_config.powers_disabled()
 		power_bar.refresh()
 
-func _update_survival_score_hud() -> void:
+func _fmt_score_int(value: int) -> String:
+	var s := str(absi(value))
+	var out := ""
+	var count := 0
+	for i in range(s.length() - 1, -1, -1):
+		if count > 0 and count % 3 == 0:
+			out = " " + out
+		out = s[i] + out
+		count += 1
+	return ("-" + out) if value < 0 else out
+
+
+func _show_boss_score_popup(world_pos: Vector2, base_boss_pts: int) -> void:
+	if not _is_survival_run() or base_boss_pts <= 0:
+		return
+	var mult := survival_config.score_multiplier()
+	var gained := roundi(float(base_boss_pts) * mult)
+	var holder := Node2D.new()
+	holder.z_index = 26
+	holder.position = Vector2(clampf(world_pos.x, 190.0, SCREEN_W - 190.0), clampf(world_pos.y - 26.0, 125.0, 340.0))
+	add_child(holder)
+
+	var title := Label.new()
+	title.text = "+%s pts" % _fmt_score_int(gained)
+	title.position = Vector2(-180.0, -34.0)
+	title.size = Vector2(360.0, 40.0)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 30)
+	title.add_theme_color_override("font_color", Color("ffe082"))
+	title.add_theme_color_override("font_outline_color", Color("121d22"))
+	title.add_theme_constant_override("outline_size", 8)
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(title)
+
+	var sub := Label.new()
+	if mult > 1.005:
+		sub.text = "BOSS VAINCU  •  +%s × %.2f" % [_fmt_score_int(base_boss_pts), mult]
+	else:
+		sub.text = "BOSS VAINCU"
+	sub.position = Vector2(-180.0, 4.0)
+	sub.size = Vector2(360.0, 24.0)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.add_theme_font_size_override("font_size", 14)
+	sub.add_theme_color_override("font_color", Color("ffcfb0"))
+	sub.add_theme_color_override("font_outline_color", Color("121d22"))
+	sub.add_theme_constant_override("outline_size", 6)
+	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(sub)
+
+	holder.scale = Vector2(0.55, 0.55)
+	holder.modulate.a = 0.0
+	var tw := holder.create_tween()
+	tw.set_ignore_time_scale(true)
+	tw.set_parallel(true)
+	tw.tween_property(holder, "scale", Vector2(1.08, 1.08), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(holder, "modulate:a", 1.0, 0.16)
+	tw.tween_property(holder, "position:y", holder.position.y - 54.0, 2.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.chain().tween_property(holder, "scale", Vector2.ONE, 0.14)
+	var fade := holder.create_tween()
+	fade.set_ignore_time_scale(true)
+	fade.tween_interval(1.45)
+	fade.tween_property(holder, "modulate:a", 0.0, 0.70)
+	fade.tween_callback(holder.queue_free)
+
+
+func _update_survival_score_hud(pulse := false) -> void:
 	if not is_instance_valid(survival_score_label):
 		return
 	if network.mode != Rules.SURVIVAL:
@@ -3597,14 +3811,21 @@ func _update_survival_score_hud() -> void:
 		return
 	survival_score_label.visible = true
 	var trips_done := maxi(0, network.path.size() - 1)
-	var score := survival_config.compute_score(trips_done)
+	var score := survival_config.compute_score(trips_done, survival_enemy_points, survival_boss_points)
 	var mult := survival_config.score_multiplier()
 	if survival_config.count() > 0:
-		survival_score_label.text = "Score : %d pts  •  ×%.2f (%d h.)" % [score, mult, survival_config.count()]
+		survival_score_label.text = "Score : %s pts  •  ×%.2f (%d h.)" % [_fmt_score_int(score), mult, survival_config.count()]
 		survival_score_label.add_theme_color_override("font_color", UI.GOLD)
 	else:
-		survival_score_label.text = "Score : %d pts  •  ×%.2f" % [score, mult]
+		survival_score_label.text = "Score : %s pts  •  ×%.2f" % [_fmt_score_int(score), mult]
 		survival_score_label.add_theme_color_override("font_color", Color("d8ebe7"))
+	if pulse:
+		if _score_pulse_tween != null and _score_pulse_tween.is_valid():
+			_score_pulse_tween.kill()
+		survival_score_label.modulate = Color(1.45, 1.35, 0.85, 1.0)
+		_score_pulse_tween = create_tween()
+		_score_pulse_tween.set_ignore_time_scale(true)
+		_score_pulse_tween.tween_property(survival_score_label, "modulate", Color.WHITE, 0.65)
 
 func _check_survival_achievements() -> void:
 	if network.mode != Rules.SURVIVAL:

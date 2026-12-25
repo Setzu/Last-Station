@@ -50,6 +50,7 @@ metadata/dialogue = {
 "salvage": ["Un train abandonné dans le décor ? Touche-le avant qu’il disparaisse. Il te faudra de la place en soute.","Spot an abandoned train? Tap it before it disappears. You'll need room in the hold."],
 "merchant": ["Le convoi marchand ne s’arrête pas. Touche-le au passage pour toucher ta part.","The merchant convoy won't stop. Tap it as it passes to collect your cut."],
 "ambush": ["Une embuscade, c’est deux vagues de plus d’un coup, juste avant la mi-parcours. Garde l’œil ouvert.","An ambush brings two extra waves at once, just before halfway. Keep watch."],
+"ground_ambush": ["Des bandits posent des tonneaux explosifs près des rails. Touche directement le bandit pour le neutraliser, ou fais sauter les tonneaux à distance — mais pas trop près du train !","Bandits plant explosive barrels by the tracks. Tap the bandit directly to neutralize him, or blow up the barrels from afar — just not too close to the train!"],
 "static": ["Des parasites électriques ? Ton wagon d’énergie perd son bonus de cadence pour le trajet.","Electrical interference? Your energy car loses its fire rate bonus for that trip."],
 "rich": ["En zone riche, la production double. Dommage de partir avec des soutes déjà pleines !","Production doubles in rich deposits. Shame to head out with a full hold!"]
 },

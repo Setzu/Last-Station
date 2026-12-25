@@ -100,6 +100,7 @@ func _process(delta: float) -> void:
 				lights.append(Vector4(p.x, p.y, 106 if x in [251, 1029] else 137, 1.02 + shimmer))
 		sign_pos = game.station_sign.global_position
 	lighting.set_shader_parameter("station_sign", sign_pos)
+	lighting.set_shader_parameter("station_sign_scale", game.station_sign.SIGN_SCALE if is_instance_valid(game.get("station_sign")) else 1.0)
 	var fx := get_tree().get_first_node_in_group("combat_fx")
 	if fx != null:
 		var effects: PackedVector4Array = fx.call("get_lights")
@@ -113,6 +114,12 @@ func _process(delta: float) -> void:
 		for pl in power_lights:
 			if lights.size() < 48:
 				lights.append(pl)
+	var gam = game.get("ground_ambush_manager")
+	if is_instance_valid(gam) and gam.has_method("get_lights"):
+		var ambush_lights: PackedVector4Array = gam.call("get_lights")
+		for al in ambush_lights:
+			if lights.size() < 48:
+				lights.append(al)
 	var enemies: Node2D = game.get("enemies")
 	if is_instance_valid(enemies):
 		for enemy in enemies.get_children():

@@ -41,8 +41,9 @@ static func register_dialogue() -> void:
 func _init(owner_game) -> void:
 	game = owner_game
 	name = "StationCrew"
-	position = Vector2(702, 548)
-	size = Vector2(76, 90)
+	# Deuxième plan (Terrain, juste sous les rails) : centre horizontal x = 740, pieds au sol y = 484.
+	position = Vector2(710, 486)
+	size = Vector2(60, 64)
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	focus_mode = Control.FOCUS_NONE
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -53,8 +54,8 @@ func _init(owner_game) -> void:
 	actor.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	actor.centered = false
 	actor.offset = Vector2(-256,-512)
-	actor.position = Vector2(38,88)
-	actor.scale = Vector2.ONE * 0.17
+	actor.position = Vector2(30,60)
+	actor.scale = Vector2.ONE * 0.105
 	add_child(actor)
 	bubble.z_index = 8
 	bubble.modulate = Color(1.24,1.20,1.17)
@@ -228,7 +229,7 @@ func _say(id: String) -> void:
 
 func _paint_bubble() -> void:
 	var extent := paragraph.get_size().ceil() + Vector2(28,20)
-	var anchor := Vector2(38,-10)
+	var anchor := Vector2(30,-2)
 	var x := clampf(anchor.x - extent.x * 0.55, 10-global_position.x, get_viewport_rect().size.x - global_position.x - extent.x - 10)
 	var rect := Rect2(Vector2(x,anchor.y-extent.y),extent)
 	bubble.draw_style_box(frame,rect)
@@ -263,10 +264,10 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	if is_hovered() and not _blocked():
-		draw_set_transform(Vector2(38,40),0,Vector2(0.65,1))
-		for radius in [51,45,38]:
+		draw_set_transform(Vector2(30,32),0,Vector2(0.65,1))
+		for radius in [34,29,24]:
 			draw_circle(Vector2.ZERO,radius,Color(1.0,0.68,0.24,0.075),true,-1,true)
-	draw_set_transform(Vector2(38,87),0,Vector2(1,0.19))
-	draw_circle(Vector2.ZERO,26,Color(0.03,0.04,0.06,0.34),true,-1,true)
-	draw_circle(Vector2.ZERO,17,Color(0.03,0.04,0.06,0.38),true,-1,true)
+	draw_set_transform(Vector2(30,59.5),0,Vector2(1,0.20))
+	draw_circle(Vector2.ZERO,18,Color(0.03,0.04,0.06,0.34),true,-1,true)
+	draw_circle(Vector2.ZERO,12,Color(0.03,0.04,0.06,0.38),true,-1,true)
 

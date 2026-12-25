@@ -8,7 +8,9 @@ extends RefCounted
 
 const B = preload("res://core/balance.gd")
 const PATH := "user://survival_" + B.VERSION + ".json"
-const COMPETITIVE_PATH := "user://survival_boards_v2.json"
+const COMPETITIVE_PATH := "user://survival_boards_v3.json"
+const LEGACY_V2_PATH := "user://survival_boards_v2.json"
+const SCORE_VERSION := SurvivalScoreConfig.SCORE_VERSION
 const CATEGORY_DISTANCE := "distance"
 const CATEGORY_CHALLENGE := "challenge"
 const MAX_ENTRIES := 25
@@ -52,10 +54,10 @@ func rank(results: Dictionary, entry: Dictionary) -> String:
 
 # --- Nouveaux classements compétitifs Distance / Challenge ---
 
-func _load_boards() -> Variant:
-	if not FileAccess.file_exists(COMPETITIVE_PATH):
+func _load_boards_at(file_path: String) -> Variant:
+	if not FileAccess.file_exists(file_path):
 		return {CATEGORY_DISTANCE: [], CATEGORY_CHALLENGE: []}
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(COMPETITIVE_PATH))
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(file_path))
 	if not (parsed is Dictionary):
 		return null
 	var d: Dictionary = parsed
@@ -65,6 +67,69 @@ func _load_boards() -> Variant:
 		elif not (d[cat] is Array):
 			return null
 	return d
+
+
+func _load_boards() -> Variant:
+	return _load_boards_at(COMPETITIVE_PATH)
+
+
+func has_legacy_v2() -> bool:
+	if not FileAccess.file_exists(LEGACY_V2_PATH):
+		return false
+	var boards = _load_boards_at(LEGACY_V2_PATH)
+	if boards == null:
+		return false
+	return not (boards.get(CATEGORY_DISTANCE, []) as Array).is_empty() or not (boards.get(CATEGORY_CHALLENGE, []) as Array).is_empty()
+
+
+func list_legacy_v2() -> Array:
+	var boards = _load_boards_at(LEGACY_V2_PATH)
+	if boards == null:
+		return []
+	return _merge_and_sort(boards)
+
+
+static func _entry_beats(a: Dictionary, b: Dictionary) -> bool:
+	var sa := int(a.get("score", 0))
+	var sb := int(b.get("score", 0))
+	if sa != sb:
+		return sa > sb
+	var ba := int(a.get("bosses", 0))
+	var bb := int(b.get("bosses", 0))
+	if ba != bb:
+		return ba > bb
+	var ka := int(a.get("enemy_kills", a.get("kills", 0)))
+	var kb := int(b.get("enemy_kills", b.get("kills", 0)))
+	if ka != kb:
+		return ka > kb
+	var ta := int(a.get("trips", 0))
+	var tb := int(b.get("trips", 0))
+	if ta != tb:
+		return ta > tb
+	var ma := float(a.get("multiplier", 1.0))
+	var mb := float(b.get("multiplier", 1.0))
+	if not is_equal_approx(ma, mb):
+		return ma > mb
+	return str(a.get("date", "")) > str(b.get("date", ""))
+
+
+func _merge_and_sort(boards: Dictionary) -> Array:
+	var merged: Array = []
+	var seen: Dictionary = {}
+	for cat in [CATEGORY_CHALLENGE, CATEGORY_DISTANCE]:
+		var arr: Array = boards.get(cat, [])
+		for raw_item in arr:
+			if not (raw_item is Dictionary):
+				continue
+			var item: Dictionary = raw_item
+			var run_id := str(item.get("id", ""))
+			if run_id != "" and seen.has(run_id):
+				continue
+			if run_id != "":
+				seen[run_id] = true
+			merged.append(item)
+	merged.sort_custom(_entry_beats)
+	return merged
 
 
 func list_category(category: String) -> Array:
@@ -82,36 +147,7 @@ func list_unified() -> Array:
 		error = "Classement illisible. Le fichier a été conservé."
 		return []
 	error = ""
-	var merged: Array = []
-	var seen: Dictionary = {}
-	for cat in [CATEGORY_CHALLENGE, CATEGORY_DISTANCE]:
-		var arr: Array = boards.get(cat, [])
-		for raw_item in arr:
-			if not (raw_item is Dictionary):
-				continue
-			var item: Dictionary = raw_item
-			var run_id := str(item.get("id", ""))
-			if run_id != "" and seen.has(run_id):
-				continue
-			if run_id != "":
-				seen[run_id] = true
-			merged.append(item)
-	merged.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		var sa := int(a.get("score", 0))
-		var sb := int(b.get("score", 0))
-		if sa != sb:
-			return sa > sb
-		var ta := int(a.get("trips", 0))
-		var tb := int(b.get("trips", 0))
-		if ta != tb:
-			return ta > tb
-		var ma := float(a.get("multiplier", 1.0))
-		var mb := float(b.get("multiplier", 1.0))
-		if not is_equal_approx(ma, mb):
-			return ma > mb
-		return str(a.get("date", "")) > str(b.get("date", ""))
-	)
-	return merged
+	return _merge_and_sort(boards)
 
 
 func best_entry(category: String) -> Dictionary:
@@ -135,13 +171,24 @@ func build_entry(
 	bosses: int,
 	kills: int,
 	cause: String,
-	sim_time: float
+	sim_time: float,
+	trip_points: int = -1,
+	enemy_points: int = 0,
+	boss_points: int = 0,
+	enemy_kills: int = -1
 ) -> Dictionary:
+	var safe_trips := maxi(0, trips)
+	var t_pts := SurvivalScoreConfig.trip_points(safe_trips) if trip_points < 0 else maxi(0, trip_points)
+	var e_kills := maxi(0, kills - maxi(0, bosses)) if enemy_kills < 0 else maxi(0, enemy_kills)
 	return {
 		"id": run_id,
 		"player": player_name if player_name.strip_edges() != "" else "Conducteur",
 		"category": category_for(handicaps),
-		"trips": maxi(0, trips),
+		"trips": safe_trips,
+		"trip_points": t_pts,
+		"enemy_points": maxi(0, enemy_points),
+		"boss_points": maxi(0, boss_points),
+		"enemy_kills": e_kills,
 		"score": maxi(0, score),
 		"base_score": maxi(0, base_score),
 		"multiplier": multiplier,
@@ -154,6 +201,7 @@ func build_entry(
 		"date": Time.get_date_string_from_system(),
 		"version": B.VERSION,
 		"balance_version": B.SURVIVAL_VERSION,
+		"score_version": SCORE_VERSION,
 	}
 
 
@@ -169,21 +217,9 @@ func rank_competitive(boards: Dictionary, entry: Dictionary) -> Dictionary:
 		if str(existing.get("id", "")) == run_id:
 			return {"message": "", "is_record": false, "previous_best": list_arr[0] if not list_arr.is_empty() else {}}
 	var prev_best: Dictionary = list_arr[0] if not list_arr.is_empty() else {}
-	var is_record := false
-	if cat == CATEGORY_DISTANCE:
-		is_record = prev_best.is_empty() or int(entry.trips) > int(prev_best.get("trips", 0))
-	else:
-		is_record = prev_best.is_empty() or int(entry.score) > int(prev_best.get("score", 0)) or (int(entry.score) == int(prev_best.get("score", 0)) and int(entry.trips) > int(prev_best.get("trips", 0)))
+	var is_record := prev_best.is_empty() or _entry_beats(entry, prev_best)
 	list_arr.append(entry)
-	list_arr.sort_custom(func(a, b):
-		if cat == CATEGORY_DISTANCE:
-			if int(a.trips) != int(b.trips):
-				return int(a.trips) > int(b.trips)
-			return int(a.score) > int(b.score)
-		if int(a.score) != int(b.score):
-			return int(a.score) > int(b.score)
-		return int(a.trips) > int(b.trips)
-	)
+	list_arr.sort_custom(_entry_beats)
 	boards[cat] = list_arr.slice(0, MAX_ENTRIES)
 	var kept := false
 	for item in boards[cat]:
@@ -199,6 +235,15 @@ func rank_competitive(boards: Dictionary, entry: Dictionary) -> Dictionary:
 	}
 
 
+func _completed_boss_nodes(net) -> int:
+	var visited: Array = net.visited_nodes() if net.has_method("visited_nodes") else []
+	var count := 0
+	for i in range(1, visited.size()):
+		if bool((visited[i] as Dictionary).get("boss", false)):
+			count += 1
+	return count
+
+
 func submit_survival(
 	net,
 	stats,
@@ -207,11 +252,17 @@ func submit_survival(
 	trips_completed: int,
 	cause := "Locomotive détruite",
 	player_name := "Conducteur",
-	allow_debug_for_test := false
+	allow_debug_for_test := false,
+	enemy_points: int = 0,
+	boss_points: int = 0,
+	enemy_kills: int = -1
 ) -> Dictionary:
-	var base_score := config.compute_base_score(trips_completed)
-	var final_score := config.compute_score(trips_completed)
-	var mult := config.score_multiplier()
+	var breakdown := config.compute_score_breakdown(trips_completed, enemy_points, boss_points)
+	var base_score := int(breakdown["raw_score"])
+	var final_score := int(breakdown["final_score"])
+	var mult := float(breakdown["multiplier"])
+	var bosses_count := int(stats.data.bosses)
+	var eff_enemy_kills := maxi(0, kills - bosses_count) if enemy_kills < 0 else maxi(0, enemy_kills)
 	var cat := category_for(config.active_ids)
 	var prev := best_entry(cat)
 	var output := {
@@ -219,15 +270,23 @@ func submit_survival(
 		"is_record": false,
 		"previous_best": prev,
 		"category": cat,
+		"trips": trips_completed,
+		"trip_points": int(breakdown["trip_points"]),
+		"enemy_points": int(breakdown["enemy_points"]),
+		"boss_points": int(breakdown["boss_points"]),
+		"enemy_kills": eff_enemy_kills,
+		"boss_kills": bosses_count,
+		"raw_score": base_score,
 		"base_score": base_score,
 		"score": final_score,
 		"multiplier": mult,
-		"trips": trips_completed,
+		"score_version": SCORE_VERSION,
 		"handicaps": config.active_ids.duplicate(),
 	}
 	if net.mode != B.SURVIVAL or (not stats.eligible and not allow_debug_for_test) or not B.is_standard():
 		return output
-	if net.path.is_empty() or kills < int(stats.data.bosses) or int(stats.data.bosses) < int(trips_completed / B.BOSS_INTERVAL):
+	var min_bosses := _completed_boss_nodes(net)
+	if net.path.is_empty() or kills < bosses_count or bosses_count < min_bosses:
 		output["message"] = "Résultat invalide"
 		return output
 	var boards = _load_boards()
@@ -243,10 +302,14 @@ func submit_survival(
 		mult,
 		config.active_ids,
 		net.network_seed,
-		int(stats.data.bosses),
+		bosses_count,
 		kills,
 		cause,
-		float(stats.data.sim)
+		float(stats.data.sim),
+		int(breakdown["trip_points"]),
+		int(breakdown["enemy_points"]),
+		int(breakdown["boss_points"]),
+		eff_enemy_kills
 	)
 	var res := rank_competitive(boards, entry)
 	output["message"] = res["message"]

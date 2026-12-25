@@ -33,6 +33,9 @@ const TEXT_DIM := Color("799192")
 var _cfg := SurvivalConfig.new()
 var _count_pill: Label
 var _record_pill: Label
+var _ver_pill: Label
+var _archive_btn: Button
+var _showing_legacy := false
 var _header_row: PanelContainer
 var _scroll: ScrollContainer
 var _list: VBoxContainer
@@ -93,9 +96,21 @@ func _build_ui() -> void:
 	var title := Frame.label("CLASSEMENT DE SURVIE", 24, UI.GOLD)
 	title_line.add_child(title)
 
-	var ver_pill := _make_pill("LOCAL • " + B.VERSION, Color("173238"), Color("58777a"), Color("d4e2df"), 11)
-	ver_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	title_line.add_child(ver_pill)
+	_ver_pill = _make_pill("LOCAL • " + B.VERSION + " • " + SurvivalScoreConfig.SCORE_VERSION, Color("173238"), Color("58777a"), Color("d4e2df"), 11)
+	_ver_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	title_line.add_child(_ver_pill)
+
+	_archive_btn = Button.new()
+	_archive_btn.text = "Archives v1"
+	_archive_btn.tooltip_text = "Consulter les anciens records enregistrés avec la formule précédente (sans les mélanger)."
+	_archive_btn.custom_minimum_size = Vector2(118, 28)
+	_archive_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_archive_btn.visible = false
+	UI.button(_archive_btn, null, 14, false)
+	_archive_btn.pressed.connect(func() -> void:
+		_showing_legacy = not _showing_legacy
+		refresh())
+	title_line.add_child(_archive_btn)
 
 	var sub := Frame.label("Parties standards et avec handicaps réunies  •  Cliquez sur une ligne pour voir le détail des handicaps", 13, TEXT_MUTED)
 	title_col.add_child(sub)
@@ -171,6 +186,7 @@ func _build_ui() -> void:
 
 
 func open() -> void:
+	_showing_legacy = false
 	refresh()
 	popup_centered(DIALOG_SIZE)
 
@@ -182,7 +198,16 @@ func refresh() -> void:
 		_list.remove_child(child)
 		child.queue_free()
 
-	var rows: Array = SaveGame.scores.list_unified()
+	var has_legacy: bool = SaveGame.scores.has_legacy_v2()
+	if not has_legacy:
+		_showing_legacy = false
+	if is_instance_valid(_archive_btn):
+		_archive_btn.visible = has_legacy
+		_archive_btn.text = "Classement actuel" if _showing_legacy else "Archives v1"
+	if is_instance_valid(_ver_pill):
+		_ver_pill.text = ("ARCHIVES • score-v1") if _showing_legacy else ("LOCAL • " + B.VERSION + " • " + SurvivalScoreConfig.SCORE_VERSION)
+
+	var rows: Array = SaveGame.scores.list_legacy_v2() if _showing_legacy else SaveGame.scores.list_unified()
 	if SaveGame.scores.error != "":
 		_header_row.hide()
 		_count_pill.text = "Erreur"
@@ -441,18 +466,24 @@ func _build_detail_panel(entry: Dictionary, has_handicaps: bool, index: int) -> 
 	var mult := float(entry.get("multiplier", 1.0))
 	var bonus_pct := roundi((mult - 1.0) * 100.0)
 	var bosses := int(entry.get("bosses", 0))
-	var kills := int(entry.get("kills", 0))
+	var kills := int(entry.get("enemy_kills", entry.get("kills", 0)))
 	var sim_sec := int(roundf(float(entry.get("time", 0.0))))
 	var cause := str(entry.get("cause", "")).strip_edges()
 	var seed_val := int(entry.get("seed", 0))
+	var has_v2 := entry.has("trip_points") or str(entry.get("score_version", "")) == SurvivalScoreConfig.SCORE_VERSION
 
-	var stats_parts: Array[String] = [
-		"Score de base : %s pts" % _fmt_int(base_score),
-		"Multiplicateur : %s (%+d %%)" % [_fmt_mult(mult), bonus_pct] if bonus_pct > 0 else "Multiplicateur : %s" % _fmt_mult(mult),
-		"Boss : %d" % bosses,
-		"Éliminations : %d" % kills,
-		"Durée : %s" % _fmt_time(sim_sec),
-	]
+	var stats_parts: Array[String] = []
+	if has_v2:
+		stats_parts.append("Trajets : +%s pts" % _fmt_int(int(entry.get("trip_points", int(entry.get("trips", 0)) * SurvivalScoreConfig.POINTS_PER_TRIP))))
+		stats_parts.append("Ennemis : +%s pts (%d)" % [_fmt_int(int(entry.get("enemy_points", 0))), kills])
+		stats_parts.append("Boss : +%s pts (%d)" % [_fmt_int(int(entry.get("boss_points", 0))), bosses])
+		stats_parts.append("Score brut : %s pts" % _fmt_int(base_score))
+	else:
+		stats_parts.append("Score de base : %s pts" % _fmt_int(base_score))
+		stats_parts.append("Boss : %d" % bosses)
+		stats_parts.append("Éliminations : %d" % int(entry.get("kills", 0)))
+	stats_parts.append("Multiplicateur : %s (%+d %%)" % [_fmt_mult(mult), bonus_pct] if bonus_pct > 0 else "Multiplicateur : %s" % _fmt_mult(mult))
+	stats_parts.append("Durée : %s" % _fmt_time(sim_sec))
 	if seed_val != 0:
 		stats_parts.append("Seed %d" % seed_val)
 	if cause != "":

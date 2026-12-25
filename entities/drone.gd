@@ -40,6 +40,8 @@ var max_hp := MAX_HP
 var attack_damage := 5
 var enemy_type := 0
 var is_boss := false
+var score_exempt := false
+var _defeated_emitted := false
 var visual_size := Vector2(43.0, 23.0)
 var shielded := false:
 	set(value):
@@ -228,7 +230,8 @@ func take_damage(amount: int, weapon: int = -1) -> void:
 	hp -= dealt
 	damaged.emit(weapon, dealt, hp == 0)
 	_update_health_bar()
-	if hp <= 0:
+	if hp <= 0 and not _defeated_emitted:
+		_defeated_emitted = true
 		var fx := get_tree().get_first_node_in_group("combat_fx")
 		if fx != null:
 			if is_boss:
@@ -239,7 +242,7 @@ func take_damage(amount: int, weapon: int = -1) -> void:
 				fx.call("explosion", global_position, 0.9, "drone_light_destroyed.wav")
 		defeated.emit()
 		queue_free()
-	else:
+	elif hp > 0:
 		_flash_body()
 
 

@@ -7,6 +7,7 @@ uniform vec2 tunnel_bounds = vec2(-2000.0);
 uniform vec2 shake_offset = vec2(0.0);
 uniform vec2 headlight = vec2(-1000.0);
 uniform vec2 station_sign = vec2(-2000.0);
+uniform float station_sign_scale = 1.0;
 uniform float lantern = 1.0;
 uniform int light_count = 0;
 uniform vec4 lights[48];
@@ -36,7 +37,7 @@ void fragment() {
 			illumination = max(illumination, strength);
 			glow += tint * strength * (0.075 + 0.18 / (1.0 + 95.0 * r2));
 		}
-		vec2 local = p - station_sign;
+		vec2 local = (p - station_sign) / max(station_sign_scale, 0.1);
 		vec2 lamp = local + vec2(0.0, 40.0);
 		float halo = 1.0 / (1.0 + dot(lamp, lamp) * 0.006);
 		float wood = 1.0 - smoothstep(0.54, 1.0, max(abs(local.x) / 81.0, abs(local.y) / 31.0));

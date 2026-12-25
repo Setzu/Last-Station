@@ -125,7 +125,7 @@ func arc(p: Vector2, q: Vector2) -> void:
 	flash(q, 75.0, 1.0, 0.18, true)
 	_sparks(q, 6, VIOLET, 105.0)
 
-func impact(p: Vector2, kind: int, train: bool = false) -> void:
+func impact(p: Vector2, kind: int, train: bool = false, play_sound: bool = true) -> void:
 	if not train and kind in [1, 2]:
 		explosion(p, 0.6 if kind == 1 else 0.85)
 		return
@@ -136,7 +136,8 @@ func impact(p: Vector2, kind: int, train: bool = false) -> void:
 	if train:
 		_shake(2.0)
 		_smoke(p)
-		_sound("impact.wav")
+		if play_sound:
+			_sound("impact.wav")
 
 func _sound(filename: String) -> void:
 	var audio := get_tree().get_first_node_in_group("game_audio")
@@ -145,7 +146,7 @@ func _sound(filename: String) -> void:
 
 func explosion(p: Vector2, size_px: float = 1.0, sound: String = "enemy_explosion.wav") -> void:
 	# Bosses already play their dedicated explosion sound via main.gd.
-	if size_px < 2.5:
+	if size_px < 2.5 and sound != "":
 		_sound(sound)
 	_mark(p, p, FIRE, 0.40, 35.0 * size_px, 3)
 	_mark(p, p, GOLD, 0.22, 22.0 * size_px, 3)

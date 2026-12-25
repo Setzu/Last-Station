@@ -67,7 +67,7 @@ Piliers du jeu :
 - Mode **sans fin** doté d'une **difficulté dédiée unique** (distincte des difficultés Campagne *Facile / Normal / Difficile*), conçue pour garantir l'équité compétitive et rendre le défi extrême à 12 handicaps jouable sans être mathématiquement impossible.
 - **Courbe dédiée Survie (`core/balance.gd`)** :
   - Capital de départ : `600 $` ; base ennemis dédiée (`SURVIVAL_BASE_HP := 0,92`, `SURVIVAL_BASE_DMG := 0,88`, `SURVIVAL_BASE_SPACING := 1,18`), tailles de vagues lissées (`survival_wave` : `1` aux trajets 1–3, `2` aux trajets 4–8, `3` aux trajets 9–13, etc.), introduction progressive des blindés (`16 %` T4 → `26 %` T5 → `32 %` T6–7 → `42 %` T8+) et lourds (`12 %` T7 → `18 %` T8+), puis montée infinie (`+3,2 % / trajet` après le trajet 14).
-  - Économie & survie dédiées : prix de base d'un nouveau wagon `1 400 $` (contre `2 500 $` en Campagne), prime de boss `900 $ + 200 $ × trajet`, et capacité étendue du **wagon de réparation** (soin prioritaire de la locomotive sous `75 % PV` à `×0,85` après `1,5 s` sans impact, puis wagons vivants endommagés, puis fin de locomotive — ne répare jamais un wagon détruit).
+  - Économie dédiée : prix de base d'un nouveau wagon `1 400 $` (contre `2 500 $` en Campagne) et prime de boss `900 $ + 200 $ × trajet`. Le **wagon de réparation** répare exclusivement les wagons vivants endommagés (jamais la locomotive ni un wagon détruit).
 - Avant le lancement uniquement, le joueur peut activer librement **12 handicaps facultatifs et cumulables** (verrouillés dès le départ de la partie) :
 
 | Handicap | Effet principal | Bonus de score |
@@ -85,16 +85,22 @@ Piliers du jeu :
 | **Climat hostile** | `+65 %` sur la fréquence des conditions climatiques défavorables | `+20 %` |
 | **Menace permanente** | `+20 %` sur la fréquence d'apparition des ennemis en trajet | `+30 %` |
 
-### 3.3 Score & classement unifié (`core/score_service.gd`, `ui/leaderboard_dialog.gd`)
-- Formule de score (bonus additifs + synergie progressive haute difficulté) :
-  - `Score de base = trajets terminés × 1 000`
+### 3.3 Score enrichi (`score-v2`) & classement unifié (`game/survival_score_config.gd`, `core/score_service.gd`, `ui/leaderboard_dialog.gd`)
+- **Formule de score** (bonus additifs + synergie progressive haute difficulté) :
+  - `Points trajets = trajets terminés × 1 000`
+  - `Points ennemis = somme des points par archétype éliminé en combat` (`Drone standard : 10`, `Drone rapide : 15`, `Drone kamikaze : 20`, `Drone blindé : 25`, `Drone rase-sol : 25`, `Drone lourd : 30`, `Drone soigneur : 35`, `Drone protecteur : 40`)
+  - `Points boss = boss vaincus × 5 000` (équivalent à 5 trajets terminés par boss, valorisant la prise de risque des lignes courtes)
+  - `Score brut = Points trajets + Points ennemis + Points boss`
   - `Bonus de synergie = +10 % par handicap au-delà de 6` (+`15 %` supplémentaires à `12/12`, soit `+75 %` max)
   - `Multiplicateur = 1 + somme des bonus des handicaps actifs + bonus de synergie` (de `×1,00` à **`×5,00`** à `12/12`)
-  - `Score final = arrondi(Score de base × Multiplicateur)`
-- **Classement local unifié** : regroupe les parties standards (`×1,00`) et avec handicaps (`> ×1,00`) dans un seul tableau, trié par score final décroissant, puis trajets terminés, puis multiplicateur, puis date.
-- La pastille de **multiplicateur** identifie immédiatement la présence ou non de handicaps.
-- Cliquer sur une ligne déplie une fiche détaillée : télémétrie complète (score de base, bonus, boss, éliminations, durée, seed, cause de défaite) et cartes illustrées des handicaps actifs.
-- Architecture prête pour une future synchronisation distante (`_queue_remote_sync`), sans joueurs simulés.
+  - `Score final = arrondi(Score brut × Multiplicateur)`
+- **Protection anti-abus** : chaque ennemi n'est comptabilisé qu'une seule fois ; un boss n'accorde jamais de points d'ennemi classique en plus ; les suppressions de scène, sorties d'écran, autodestructions kamikazes et ennemis restants à l'arrivée en gare ne rapportent rien ; les renforts invoqués par les boss (*La Ruche*, *La Citadelle*) et les vagues apparues pendant le gel du chronomètre sur un boss sont exemptés (`score_exempt`) ; le score est indépendant de la vitesse (`×1 / ×2 / ×4`), conservé lors d'une défaite en cours de trajet et persisté en sauvegarde sans double comptage.
+- **Retour joueur & fin de partie** : score actualisé en temps réel dans le HUD, notification flottante dorée à la mort d'un boss (aucun spam sur les drones classiques), et récapitulatif complet sur l'écran de fin de partie (trajets, ennemis, boss, points par catégorie, score brut, multiplicateur et score final).
+- **Classement local unifié et versionné** :
+  - Enregistré dans `user://survival_boards_v3.json` (`score_version: "score-v2"`), sans jamais mélanger ni effacer les anciens records `user://survival_boards_v2.json` (consultables séparément via le bouton **Archives v1** s'ils existent).
+  - Trié par **score final décroissant**, départagé en cas d'égalité stricte par : **1. boss vaincus**, **2. ennemis vaincus**, **3. trajets terminés** (puis multiplicateur et date).
+  - La pastille de **multiplicateur** identifie immédiatement la présence ou non de handicaps ; cliquer sur une ligne déplie le détail complet (décomposition des points, durée, seed, cause de défaite et cartes des handicaps actifs).
+  - Architecture prête pour une future synchronisation distante (`_queue_remote_sync`), sans joueurs simulés.
 
 ---
 
@@ -121,7 +127,7 @@ Prix d'achat du wagon suivant : `ceil(2 500 × 1,4^(nb_wagons - 2))` en Campagne
 | **Production** | `100` | Niv. 1 (`0 %`) | `1` | `1,00 res/s` → `7,25 res/s` (rendements décroissants) | `150 $` |
 | **Stockage** | `100` | Niv. 1 (`0 %`) | `1` | `100` → `500` places (rendements décroissants) | `150 $` |
 | **Défense** | `200` | Niv. 3 (`20 %`) | `2` (`T1`, `T2`) | **Blindage intégré** : `+4` pts par upgrade (`10` niveaux max → `60 %`, remplace le blindage générique) | `150 $` |
-| **Réparation** | `100` | Niv. 1 (`0 %`) | `1` | Répare `1` cible vivante à la fois après `3 s` sans impact (`1` à `5 PV/s` en Campagne ; en Survie, soigne aussi la locomotive, mais jamais un wagon détruit) | `150 $` |
+| **Réparation** | `100` | Niv. 1 (`0 %`) | `1` | Répare `1` wagon vivant endommagé à la fois après `3 s` sans impact (`1` à `5 PV/s` ; ne répare jamais la locomotive ni un wagon détruit) | `150 $` |
 | **Énergie** | `100` | Niv. 1 (`0 %`) | `1` | `+10 %` cadence des tourelles adjacentes (`+5 pts` par upgrade) | `150 $` |
 | **Raffinage** | `100` | Niv. 1 (`0 %`) | `1` | `+0,50` → `+3,60 $/res` (cumul dégressif `[100 %, 55 %, 30 %]`) | `300 $` |
 
@@ -364,23 +370,25 @@ Les achats, les vagues et les phases des boss restent dans `game/main.gd`. Leur 
 - `game/rail_network.gd` / `game/campaign_progress.gd` / `ui/route_map.gd` : génération DAG paramétrable, référentiel de progression de campagne découplé du nombre de trajets et interface d'itinéraire en courbes de Bézier.
 - `entities/wagon.gd` / `entities/turret_stats.gd` / `game/upgrade_config.gd` : modèle de données du convoi, armement et paliers de progression.
 - `game/active_power.gd` / `game/power_manager.gd` / `ui/power_bar.gd` / `ui/power_drawer.gd` / `world/power_fx.gd` : système modulaire de pouvoirs actifs.
-- `game/survival_handicap.gd` / `game/survival_config.gd` / `ui/survival_menu.gd` : mode Survie et handicaps.
+- `game/survival_handicap.gd` / `game/survival_config.gd` / `game/survival_score_config.gd` / `ui/survival_menu.gd` : mode Survie, handicaps et barème centralisé de score (`score-v2`).
 - `core/score_service.gd` / `ui/leaderboard_dialog.gd` : scores locaux et classement unifié dépliable.
 - `ui/convoy_drawer.gd` / `ui/speed_selector.gd` / `ui/trip_progress_bar.gd` / `ui/game_over.gd` / `ui/rail_ui.gd` / `ui/menu.gd` : interfaces et direction artistique UI.
 - `world/biome_art.gd` / `world/day_night.gd` / `world/weather_fx.gd` / `world/combat_fx.gd` / `ui/target_reticle.gd` : rendu environnemental, effets visuels et réticule de ciblage prioritaire.
+- `game/ground_ambush_config.gd` / `game/ground_ambush_manager.gd` / `entities/explosive_barrel.gd` / `entities/bandit_ambusher.gd` : menace terrestre interactive (tonneaux explosifs + bandits), configuration centralisée et synchronisation sur les deux plans de parallaxe.
 - `core/save_game.gd` / `core/achievements.gd` : persistance et succès.
 
 ### Organisation des médias (`assets/`)
 - `assets/audio/` : musiques et bruitages.
 - `assets/biomes/` : couches de parallaxe haute résolution par biome et planches de référence.
 - `assets/environment/` : gares et voies.
-- `assets/sprites/` : locomotive, wagons, drones, boss et tourelles.
+- `assets/sprites/` : locomotive, wagons, drones, boss, tourelles, tonneaux explosifs (`explosive_barrels.png`) et bandit (`bandit_ambusher.png`).
+- `assets/vfx/` : effets visuels de surcharge (`overload_corona.png`, `overload_surge_ring.png`) et d'explosion terrestre (`barrel_explosion.png`).
 - `assets/ui/` : icônes d'interface, pouvoirs, handicaps, badges de succès et cadran de vitesse.
 - `assets/previews/` : captures de contrôle (ignorées par le jeu, non référencées).
 
 ### Persistance
 - `user://savegame.json` : partie en cours (convoi, compteurs d'améliorations indépendants, ressources conservées sans écrêtage, pouvoirs débloqués/équipés/recharges, destination sélectionnée ou aléatoire, handicaps verrouillés en Survie, éligibilité au succès *Au gré des rails*, migrations automatiques depuis d'anciennes sauvegardes).
-- `user://survival_boards_v2.json` : résultats locaux du mode Survie (fusionnés dynamiquement dans le classement unifié).
+- `user://survival_boards_v3.json` : résultats locaux du mode Survie au format `score-v2` (les anciens records `user://survival_boards_v2.json` sont préservés séparément en archives v1).
 
 ## 15. Les rencontres en gare
 
@@ -395,10 +403,35 @@ Chaque gare accueille un personnage au premier plan, à côté de la pancarte. S
 | Maintenance | Mécanicienne |
 | Isolée | Voyageur |
 
-Les 56 conseils commencent par les bases du convoi. La suite tient compte du mode de jeu et des handicaps actifs. Les personnages partagent le même historique, conservé dans « user://station_tips.cfg » entre les parties. Un nouveau cycle commence une fois tous les conseils accessibles consultés.
+Les 57 conseils commencent par les bases du convoi. La suite tient compte du mode de jeu et des handicaps actifs. Les personnages partagent le même historique, conservé dans « user://station_tips.cfg » entre les parties. Un nouveau cycle commence une fois tous les conseils accessibles consultés.
 
 Les 50 répliques spontanées évoquent le métier du personnage, le pays ou la vie sur les rails. La première peut apparaître après 24 à 41 secondes de calme. Les suivantes sont espacées de 45 à 83 secondes après lecture. La bulle adapte sa taille au texte et reste visible de 4 à 14 secondes. Les panneaux et la pause interrompent les bulles et suspendent les interventions. Le départ met fin à la rencontre.
 
 ### Ajouter du contenu
 
 Dans « resources/station_dialogue.tres », attribuer à chaque réplique un identifiant unique et stable et fournir les deux textes dans l’ordre français, anglais. Les groupes de métier, les groupes « place0 » à « place6 » et « common » alimentent les conversations spontanées. Pour ajouter un personnage, associer sa case dans « assets/sprites/station_crew.png » à son rôle dans « crew » et vérifier le découpage de la planche dans « world/station_crew.gd ». Contrôler les deux langues, le survol, le toucher et la fermeture des bulles à l’ouverture des services.
+
+---
+
+## 16. Menace terrestre : tonneaux explosifs et bandits
+
+Des embuscades terrestres apparaissent occasionnellement pendant les trajets afin de solliciter l’intervention directe du joueur, sans jamais ralentir ni arrêter automatiquement le train et sans modifier l’équilibrage des vagues de drones ou des événements existants.
+
+### Couches de parallaxe et ordre de rendu
+- **Tonneaux explosifs** (`entities/explosive_barrel.gd`, `assets/sprites/explosive_barrels.png`) : placés dans le conteneur `GroundAmbushBarrels` sur le **plan 2 (`Terrain`, vitesse `0.68 × pixels`, `y = 476 px`)**, ancrés au sol immédiatement sous les rails (`y = 430 px`) et au-dessus des crêtes du premier plan (`y ≥ 483 px`).
+- **Bandits** (`entities/bandit_ambusher.gd`, `assets/sprites/bandit_ambusher.png`) : placés dans le conteneur `GroundAmbushBandits` sur le **plan 1 (`Foreground`, vitesse `1.00 × pixels`, `y = 634 px`)**, ancrés au sol au-dessus du pied de page HUD (`y = 650 px`).
+- Les deux conteneurs sont insérés strictement après `biome_art` et `tunnel`, et strictement avant `StationBuildings`, `Rails` et le convoi : la pancarte de gare (`PlatformSign`) et les PNJ de quai (`StationCrew`) restent toujours au premier plan sans aucune occlusion.
+- Un bandit et son groupe de tonneaux forment une **unité logique unique** (`game/ground_ambush_manager.gd`) pilotée par une distance canonique sur rail (`rail_dist_remaining`), garantissant une convergence visuelle exacte malgré les vitesses de parallaxe différentes.
+
+### États du bandit et interactions joueur
+- **États animés** : *Attente* (`WAITING`), *Préparation* (`PREPARING`, signal visuel de danger imminent et mèche vive), *Déclenchement* (`DETONATING`), *Post-explosion* (`DONE`, retour à l'animation d'attente immobile au sol, inoffensif et non ciblable) et *Neutralisation* (`NEUTRALIZED`, non gore).
+- **Aucune visée automatique des tourelles** : interaction directe à la souris ou au toucher (zones tactiles élargies, sans conflit avec les pouvoirs ciblés, le convoi de passage, les wagons ou les drones aériens).
+  - **Cliquer/toucher le tonneau** : déclenche immédiatement l’explosion (VFX `assets/vfx/barrel_explosion.png`, débris et fumée, sans audio) ; aucun dégât si le train est hors rayon, dégâts normaux s’il est déjà à portée ; le bandit revient à son animation d'attente, reste immobile par rapport au sol et n'est plus ciblable.
+  - **Cliquer/toucher le bandit** : neutralise le bandit immédiatement ; le tonneau devient inoffensif (`DISARMED`) et le train passe sans subir de dégâts.
+
+### Dégâts, progression et vitesses ×1 / ×2 / ×4 (`game/ground_ambush_config.gd`)
+- **Rayon d’explosion (`148 px`)** évalué en coordonnées gameplay contre la locomotive et chaque wagon fonctionnel (plusieurs wagons adjacents peuvent être touchés ; dégâts appliqués une seule fois via le système existant de blindage, Fortification, orage et handicap *Sans protection*, plafonnés à `42 %` des PV max de la locomotive sur un tir unique).
+- **Apparition progressive** : aucune apparition avant le trajet `4` ; plafonds évolutifs (`1` trajets `4–7`, `2` trajets `8–15`, `3` trajets `16+`), espacement minimal `14 s`, marges de sécurité au départ (`7.5 s`) et avant la gare (`13.5 s`), désactivée en gare, pendant les trajets `peace`/`tunnel`, à l’arrêt en panne ou en approche gare, et atténuée face aux boss ou aux événements `ambush`/`breakdown`.
+- **Équité ×1 / ×2 / ×4** : point de rencontre borné (`460–580 px`) et fenêtre de préparation minimale en temps réel (`0.80 s`), assurant plus d’une seconde réelle de réaction même en vitesse `×4`.
+- **Visibilité de nuit et intempéries** : intégration dans `world/day_night.gd` (`get_lights()`) pour éclairer la mèche, l’alerte de préparation et le flash d’explosion.
+- **Tutoriel** : conseil intégré dans `resources/station_dialogue.tres` (`ground_ambush`, FR/EN).

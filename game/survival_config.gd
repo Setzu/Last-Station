@@ -4,7 +4,7 @@ extends RefCounted
 ## Utilise une difficulté dédiée au mode Survie (indépendante des difficultés de Campagne).
 
 const REFERENCE_DIFFICULTY := 1
-const BASE_POINTS_PER_TRIP := 1000
+const BASE_POINTS_PER_TRIP := SurvivalScoreConfig.POINTS_PER_TRIP
 const DEFAULT_MAX_WAGONS := 8
 const SYNERGY_START_COUNT := 6
 const SYNERGY_STEP_BONUS := 0.10
@@ -141,12 +141,16 @@ func score_multiplier() -> float:
 	return 1.0 + score_bonus_sum()
 
 
-func compute_base_score(trips_completed: int) -> int:
-	return maxi(0, trips_completed) * BASE_POINTS_PER_TRIP
+func compute_base_score(trips_completed: int, enemy_points: int = 0, boss_points: int = 0) -> int:
+	return SurvivalScoreConfig.trip_points(trips_completed) + maxi(0, enemy_points) + maxi(0, boss_points)
 
 
-func compute_score(trips_completed: int) -> int:
-	return roundi(float(compute_base_score(trips_completed)) * score_multiplier())
+func compute_score(trips_completed: int, enemy_points: int = 0, boss_points: int = 0) -> int:
+	return roundi(float(compute_base_score(trips_completed, enemy_points, boss_points)) * score_multiplier())
+
+
+func compute_score_breakdown(trips_completed: int, enemy_points: int = 0, boss_points: int = 0) -> Dictionary:
+	return SurvivalScoreConfig.compute_breakdown(trips_completed, enemy_points, boss_points, score_multiplier())
 
 
 # --- Modificateurs effectifs (retournent la valeur neutre hors Survie) ---

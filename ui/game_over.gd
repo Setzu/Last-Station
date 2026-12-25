@@ -218,33 +218,49 @@ func present(net, stats, total: int, win: bool, result: String, best_station: in
 
 	if is_survival and not survival_report.is_empty():
 		var trips_done: int = int(survival_report.get("trips", net.path.size() - 1))
-		var base_pts: int = int(survival_report.get("base_score", trips_done * 1000))
+		var trip_pts: int = int(survival_report.get("trip_points", trips_done * SurvivalScoreConfig.POINTS_PER_TRIP))
+		var enemy_pts: int = int(survival_report.get("enemy_points", 0))
+		var boss_pts: int = int(survival_report.get("boss_points", 0))
+		var boss_kills: int = int(survival_report.get("boss_kills", int(d.bosses)))
+		var enemy_kills: int = int(survival_report.get("enemy_kills", maxi(0, total - boss_kills)))
+		var raw_pts: int = int(survival_report.get("raw_score", survival_report.get("base_score", trip_pts + enemy_pts + boss_pts)))
 		var mult_val: float = float(survival_report.get("multiplier", 1.0))
-		var final_pts: int = int(survival_report.get("score", base_pts))
+		var final_pts: int = int(survival_report.get("score", roundi(float(raw_pts) * mult_val)))
 		var prev_dict: Dictionary = survival_report.get("previous_best", {})
-		var cat_label := "Distance" if str(survival_report.get("category", "distance")) == "distance" else "Challenge"
 		var prev_text := "Aucun"
 		if not prev_dict.is_empty():
-			prev_text = ("%d trajets" % int(prev_dict.get("trips", 0))) if cat_label == "Distance" else ("%s pts (%d tr.)" % [_fmt_int(int(prev_dict.get("score", 0))), int(prev_dict.get("trips", 0))])
+			prev_text = "%s pts (%d tr.)" % [_fmt_int(int(prev_dict.get("score", 0))), int(prev_dict.get("trips", 0))]
 		var h_names: Array = survival_report.get("handicap_names", [])
 		var h_line := "Aucun" if h_names.is_empty() else ", ".join(h_names)
 
 		var surv_card := PanelContainer.new()
-		var s_sb := UI.plate(Color("162e34"), UI.GOLD, 6)
+		var s_sb := UI.plate(Color("162e34"), UI.GOLD, 8)
 		s_sb.border_width_left = 3
 		surv_card.add_theme_stylebox_override("panel", s_sb)
 		summary.add_child(surv_card)
 
 		var sc_v := VBoxContainer.new()
-		sc_v.add_theme_constant_override("separation", 3)
+		sc_v.add_theme_constant_override("separation", 5)
 		surv_card.add_child(sc_v)
 
 		var sc_top := HBoxContainer.new()
 		sc_v.add_child(sc_top)
-		var sc_score := Frame.label("SCORE FINAL : %s pts" % _fmt_int(final_pts), 15, UI.GOLD)
+		var sc_score := Frame.label("SCORE FINAL : %s pts" % _fmt_int(final_pts), 16, UI.GOLD)
 		sc_score.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sc_top.add_child(sc_score)
-		sc_top.add_child(Frame.label("Base %s  •  ×%.2f  (%s)" % [_fmt_int(base_pts), mult_val, cat_label], 12, Color("d4e2df")))
+		sc_top.add_child(Frame.label("Score brut : %s pts  •  ×%.2f" % [_fmt_int(raw_pts), mult_val], 12, Color("d4e2df")))
+
+		var score_grid := GridContainer.new()
+		score_grid.columns = 2
+		score_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		score_grid.add_theme_constant_override("h_separation", 10)
+		score_grid.add_theme_constant_override("v_separation", 4)
+		sc_v.add_child(score_grid)
+
+		score_grid.add_child(_stat_row("Trajets terminés (%d)" % trips_done, "+%s pts" % _fmt_int(trip_pts), UI.PAPER))
+		score_grid.add_child(_stat_row("Ennemis vaincus (%d)" % enemy_kills, "+%s pts" % _fmt_int(enemy_pts), Color("a8e6b8")))
+		score_grid.add_child(_stat_row("Boss vaincus (%d)" % boss_kills, "+%s pts" % _fmt_int(boss_pts), Color("ffbe76")))
+		score_grid.add_child(_stat_row("Multiplicateur de malus", "×%.2f" % mult_val, UI.GOLD if mult_val > 1.005 else Color("c4d5d4")))
 
 		var sc_meta := Frame.label("Record : %s   •   Cause : %s" % [prev_text, str(survival_report.get("cause", "Locomotive détruite"))], 11, Color("b4cac7"))
 		sc_v.add_child(sc_meta)
